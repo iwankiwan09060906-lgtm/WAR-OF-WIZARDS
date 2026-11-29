@@ -1,7 +1,7 @@
 // 메타 UI(C01~C13) 뿌리 — 캔버스 · 머리글 · 화면 이동 · 알림(토스트) · 확인 창 · VR 화면 키보드.
 //   · 데스크톱(키보드 · 마우스 모드): 화면 전체를 덮는 오버레이 캔버스, 마우스로 조작 (StandaloneInputModule)
 //   · VR(핸드트래킹): 눈앞 2.2m에 뜨는 월드 캔버스, 오른손 레이 + 핀치로 조작 (VrRayInputModule). 화면을 바꿀 때마다 정면으로 다시 세운다.
-//   · 머리글: 왼쪽 "WAR OF WIZARDS" 글자 로고(누르면 로비) · 화면 이름, 오른쪽 화면별 버튼 + "로비" (웹 headerHTML 과 같은 구성)
+//   · 머리글: 왼쪽 "DRAW YOUR SPELL" 글자 로고(누르면 로비) · 화면 이름, 오른쪽 화면별 버튼 + "로비" (웹 headerHTML 과 같은 구성)
 //   · 전투 중에는 캔버스와 VR 레이를 꺼서 핀치가 룬 그리기로만 쓰이게 한다 (SetVisible).
 
 using System;
@@ -144,13 +144,13 @@ namespace SpellboundVR.UI
             _header.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
             var line = UiKit.Panel(_header, UiTheme.Alpha(UiTheme.Purple, 0.3f), null, "Line");
             UiKit.Anchor((RectTransform)line.transform, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 2f));
-            // 프로토타입 머리글: 위에 작은 "WAR OF WIZARDS"(누르면 로비), 아래에 큰 화면 이름
+            // 프로토타입 머리글: 위에 작은 "DRAW YOUR SPELL"(누르면 로비), 아래에 큰 화면 이름
             var left = UiKit.VBox(_header, 0, 0, TextAnchor.MiddleLeft, "Left");
             UiKit.Anchor(left, Vector2.zero, new Vector2(0.6f, 1f), new Vector2(48f, 4f), new Vector2(0f, -4f));
             left.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
             var word = UiKit.Button(left, "", BtnStyle.Text, () => { if (MetaState.LoggedIn) Go(MetaScreenId.Lobby); }, 360, 28);
             UiKit.Clear(word.transform);
-            var wl = UiKit.Kicker(word.transform, "War of Wizards", UiTheme.Alpha(UiTheme.PurpleLight, 0.8f), TextAnchor.MiddleLeft, 15);
+            var wl = UiKit.Kicker(word.transform, "Draw Your Spell", UiTheme.Alpha(UiTheme.PurpleLight, 0.8f), TextAnchor.MiddleLeft, 15);
             UiKit.Stretch(wl.rectTransform);
             _title = UiKit.Label(left, "", UiTheme.FontHeadline - 4, UiTheme.Text, true);
             _title.horizontalOverflow = HorizontalWrapMode.Overflow;

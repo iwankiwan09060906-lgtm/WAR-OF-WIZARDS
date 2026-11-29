@@ -23,8 +23,6 @@ namespace SpellboundVR.Spells.Behaviors
     {
         /// <summary>물결이 퍼지는 속도 (m/s) — 클라이언트의 전장 덮개(VFXPlayer)도 같은 값을 쓴다</summary>
         public const float Speed = 16f;
-        /// <summary>얼음 장판 표시 위치: 내 3레인 × 깊이 5줄</summary>
-        public static readonly float[] FieldRows = { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f };
         private static readonly List<int> s_buffer = new List<int>(96);
 
         private readonly SpellDefinition _def;
@@ -36,7 +34,6 @@ namespace SpellboundVR.Spells.Behaviors
         private readonly HashSet<int> _frozen = new HashSet<int>();
         private readonly bool[] _towerFrozen = new bool[Core.TeamUtil.TeamCount];
         private readonly bool[] _playerHit = new bool[Core.TeamUtil.TeamCount];
-        private readonly bool[] _fieldShown = new bool[3 * 5];
         private float _radius;
 
         public FreezeWave(SpellDefinition def, ISpellWorld world, Team casterTeam, float focus)
@@ -55,20 +52,6 @@ namespace SpellboundVR.Spells.Behaviors
             _radius += Speed * deltaTime;
             float r2 = _radius * _radius;
             var arena = world.Arena;
-
-            for (int c = 0; c < 3; c++)
-            {
-                int lane = arena.ResolveLane(_team, (Column)c);
-                var frame = arena.GetLane(_team, lane);
-                for (int r = 0; r < FieldRows.Length; r++)
-                {
-                    int k = c * FieldRows.Length + r;
-                    Vector2 p = frame.Point(frame.Length * FieldRows[r]);
-                    if (_fieldShown[k] || (p - _origin).sqrMagnitude > r2) continue;
-                    _fieldShown[k] = true;
-                    world.PublishFx(_def.SpellId, VfxPart.Field, p, 0f, lane);
-                }
-            }
 
             // 개인전: 나를 뺀 모두의 유닛 · 타워
             for (int t = 0; t < arena.TeamCount; t++)

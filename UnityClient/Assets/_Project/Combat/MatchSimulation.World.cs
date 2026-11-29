@@ -130,7 +130,7 @@ namespace SpellboundVR.Combat
             {
                 var owner = Players[(int)s.Team];
                 for (int i = 0; i < owner.Slots.Length; i++)
-                    if (owner.Slots[i].SpellId == SpellIds.S09_TowerBuff) SlotCooldownService.SetDisabled(owner, i, true);
+                    if (owner.Slots[i].SpellId == SpellIds.S09_TowerBuff) HandRotationService.SetDisabled(owner, i);
             }
         }
 

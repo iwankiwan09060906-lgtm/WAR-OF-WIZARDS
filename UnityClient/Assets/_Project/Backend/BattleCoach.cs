@@ -9,8 +9,8 @@ using SpellboundVR.Contracts;
 using SpellboundVR.Core;
 using SpellboundVR.Network;
 using SpellboundVR.Spells;
-using SpellboundVR.UI;
 using UnityEngine;
+using SpellboundVR.UI;
 
 namespace SpellboundVR.Backend
 {
@@ -49,14 +49,15 @@ namespace SpellboundVR.Backend
         [Serializable] private class ResponseDto { public string summary; public string focus; public string source; public CastDto cast; }
 
         private ClientSession _session;
-        private BattleHudView _hud;
         private float _nextAt;
         private bool _inFlight;
 
-        public void Initialize(ClientSession session, BattleHudView hud)
+        private Action<string> _onAdvice;
+
+        public void Initialize(ClientSession session, Action<string> onAdvice)
         {
             _session = session;
-            _hud = hud;
+            _onAdvice = onAdvice;
             _nextAt = 4f;
         }
 
@@ -72,7 +73,7 @@ namespace SpellboundVR.Backend
                 res =>
                 {
                     _inFlight = false;
-                    if (_hud != null && res != null && !Eliminated(_session.Events.Latest)) _hud.ShowCoach(Describe(res));
+                    if (res != null && !Eliminated(_session.Events.Latest)) _onAdvice?.Invoke(Describe(res));
                 },
                 _ =>
                 {

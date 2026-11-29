@@ -45,5 +45,5 @@ MonoBehaviour:
   AttackSpeedMultiplier: 1
   MoveSpeedMultiplier: 1
   IncomingDamageMultiplier: 1
-  EffectRatio: 1.5
+  EffectRatio: 1.35
   SummonKind: 0

@@ -1,11 +1,5 @@
-// C02 메인 로비 — VR UI 프로토타입(Figma Make, 이식 후 삭제)의 StartScreen.tsx 를 바탕으로
-//   가운데: "— VR MAGIC BATTLE —" · 두 줄 Cinzel 로고(그라데이션) · 마름모 구분선 · 세로 버튼 (primary 랭킹전 / secondary 친선전 · 봇 연습전 / 튜토리얼)
-//          뒤로 배경 마법진이 진하게 돈다 (프로토타입은 로고 뒤 마법진 불투명도 100%).
-//   왼쪽 판: 내 마법사 (이름 · 등급 · 전적) + 내 마법서 8장 → 마법서 편성
-//   오른쪽 판: 메뉴 (마법서 · 마이페이지 · 친구 · 우편함 · 랭킹 · 환경설정) + 스킬 테스트 (19종 전부)
-//   프로토타입의 Start/Tutorial/Settings 3버튼은 이 게임의 대전 종류(랭킹전 · 친선전 · 봇)와 튜토리얼로 나눠 옮겼다.
-
 using SpellboundVR.Backend;
+using SpellboundVR.Utils;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,7 +7,19 @@ namespace SpellboundVR.UI
 {
     public sealed class LobbyScreen : MetaScreen
     {
+        private const float HideDelay = 3f;   // 포인터가 3초 가만히 있으면 다시 '시작하기'만
+        private const float EdgeZone = 0.3f;  // 화면 왼쪽/오른쪽 30% 안으로 들어가면 그쪽 메뉴
         private int _onlineFriends = -1;
+        private RectTransform _leftPanel, _rightPanel;
+        private CanvasGroup _leftGroup, _rightGroup;
+        private Vector2 _lastMouse;
+        private float _lastMouseMove;
+        private float _leftReveal, _rightReveal;
+        private PanelSide _activeSide;
+        private bool _choosingMatch;
+        private bool _modePicked;
+
+        private enum PanelSide { None, Left, Right }
 
         public override string Title => null;
         public override bool ShowBackToLobby => false;
@@ -22,6 +28,12 @@ namespace SpellboundVR.UI
         protected override void OnOpen()
         {
             _onlineFriends = -1;
+            _activeSide = PanelSide.None;
+            _choosingMatch = false;
+            _modePicked = false;
+            _lastMouse = KeyInput.MousePosition();
+            _lastMouseMove = float.NegativeInfinity;
+            _leftReveal = _rightReveal = 0f;
             CountFriends();
             MetaState.RefreshMails();
             MetaState.RefreshProfile();
@@ -52,57 +64,122 @@ namespace SpellboundVR.UI
             hg.childForceExpandHeight = false;
             hg.childForceExpandWidth = false;
             string problem = MetaState.DeckProblem();
-            BuildPlayer(row, problem);
-            BuildCenter(row, problem);
-            BuildMenu(row);
+            var left = CreatePanelFrame(row);
+            BuildPlayer(left, problem);
+            _leftPanel = (RectTransform)left.GetChild(0);
+            _leftGroup = _leftPanel.gameObject.AddComponent<CanvasGroup>();
+            BuildCenter(row);
+            var right = CreatePanelFrame(row);
+            BuildMenu(right);
+            _rightPanel = (RectTransform)right.GetChild(0);
+            _rightGroup = _rightPanel.gameObject.AddComponent<CanvasGroup>();
+            if (Ui.IsVr)
+            {
+                BuildSideTab(left, PanelSide.Left, "‹");
+                BuildSideTab(right, PanelSide.Right, "›");
+            }
+            PaintPanels();
         }
 
-        // ── 가운데: 로고 + 버튼 ─────────────────────────────────
+        private static RectTransform CreatePanelFrame(Transform row)
+        {
+            var slot = UiKit.Node(row, "Panel space");
+            return UiKit.Size(slot, 440f, 900f);
+        }
 
-        private void BuildCenter(Transform parent, string problem)
+        private void BuildSideTab(RectTransform slot, PanelSide side, string symbol)
+        {
+            var tab = UiKit.Button(slot, symbol, BtnStyle.Ghost, () =>
+                _activeSide = _activeSide == side ? PanelSide.None : side, 46f, 80f, 32);
+            var rt = (RectTransform)tab.transform;
+            float edge = side == PanelSide.Left ? 1f : 0f;
+            rt.anchorMin = rt.anchorMax = new Vector2(edge, 0.5f);
+            rt.pivot = new Vector2(1f - edge, 0.5f);
+            rt.sizeDelta = new Vector2(46f, 80f);
+            rt.anchoredPosition = new Vector2(side == PanelSide.Left ? 4f : -4f, 0f);
+        }
+
+        public override void Tick(float dt)
+        {
+            if (!Ui.IsVr) UpdateMouseSide();
+            _leftReveal = Mathf.MoveTowards(_leftReveal, _activeSide == PanelSide.Left ? 1f : 0f, dt / 0.24f);
+            _rightReveal = Mathf.MoveTowards(_rightReveal, _activeSide == PanelSide.Right ? 1f : 0f, dt / 0.24f);
+            PaintPanels();
+        }
+
+        private void UpdateMouseSide()
+        {
+            Vector2 mouse = KeyInput.MousePosition();
+            bool moved = (mouse - _lastMouse).sqrMagnitude > 0.01f;
+            _lastMouse = mouse;
+            bool overPanel = _activeSide switch
+            {
+                PanelSide.Left => IsOverPanel(_leftGroup, _leftPanel, mouse),
+                PanelSide.Right => IsOverPanel(_rightGroup, _rightPanel, mouse),
+                _ => false,
+            };
+            float now = Time.unscaledTime;
+            if (overPanel || moved)
+            {
+                _lastMouseMove = now;
+                // 포인터가 있는 위치로 고른다 (가운데로 오면 지금 열린 메뉴는 그대로 → 3초 뒤 닫힘)
+                float x = mouse.x / Mathf.Max(1, Screen.width);
+                if (x < EdgeZone) _activeSide = PanelSide.Left;
+                else if (x > 1f - EdgeZone) _activeSide = PanelSide.Right;
+            }
+            else if (now - _lastMouseMove >= HideDelay) _activeSide = PanelSide.None;
+        }
+
+        private static bool IsOverPanel(CanvasGroup group, RectTransform panel, Vector2 mouse) =>
+            group != null && group.blocksRaycasts && RectTransformUtility.RectangleContainsScreenPoint(panel, mouse);
+
+        private void PaintPanels()
+        {
+            PaintPanel(_leftPanel, _leftGroup, _leftReveal, PanelSide.Left, Vector2.left);
+            PaintPanel(_rightPanel, _rightGroup, _rightReveal, PanelSide.Right, Vector2.right);
+        }
+
+        private void PaintPanel(RectTransform panel, CanvasGroup group, float reveal, PanelSide side, Vector2 direction)
+        {
+            if (group == null) return;
+            float t = Mathf.SmoothStep(0f, 1f, reveal);
+            panel.anchoredPosition = direction * (55f * (1f - t));
+            group.alpha = t;
+            group.blocksRaycasts = group.interactable = _activeSide == side && t >= 0.8f;
+        }
+
+        private void ChooseMatch(bool choosing)
+        {
+            _choosingMatch = choosing;
+            _modePicked = false;
+            Redraw();
+        }
+
+        private void BuildCenter(Transform parent)
         {
             var col = UiKit.VBox(parent, 0, 0, TextAnchor.MiddleCenter, "Center");
             col.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
             UiKit.Size(col, -1, -1, 1);
 
-            UiKit.Kicker(col, "— VR Magic Battle —", UiTheme.CyanLight, TextAnchor.MiddleCenter, 18);
-            UiKit.Spacer(col, 0, 10);
-            var l1 = UiKit.Display(col, "War of", 104, null, TextAnchor.MiddleCenter, true);
-            UiGradient.Apply(l1, UiTheme.PurplePale, UiTheme.Purple, UiTheme.Cyan);
-            UiKit.Size(l1, -1, 112);
-            var l2 = UiKit.Display(col, "Wizards", 104, UiTheme.Cyan, TextAnchor.MiddleCenter, true);
-            UiGradient.Apply(l2, UiTheme.Cyan, UiTheme.Purple, UiTheme.PurplePale);
-            UiKit.Size(l2, -1, 112);
-            UiKit.Spacer(col, 0, 14);
-            UiKit.Divider(col, 260);
-            UiKit.Spacer(col, 0, 44);
+            if (!_choosingMatch)
+            {
+                UiKit.Button(col, "시작하기", BtnStyle.Play, () => ChooseMatch(true), 440, 96, UiTheme.FontTitle + 4);
+                UiKit.Spacer(col, 0, 18);
+                UiKit.Label(col, Ui.IsVr ? "‹ 내 정보 · 마법서          메뉴 ›" : "← 포인터를 옮기면 내 정보 · 마법서          메뉴 →",
+                            UiTheme.FontSmall - 3, UiTheme.Text3, false, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
+                return;
+            }
+
+            UiKit.Display(col, "대전 고르기", 54, UiTheme.Text, TextAnchor.MiddleCenter);
+            UiKit.Spacer(col, 0, 20);
 
             var buttons = UiKit.VBox(col, 16, 0, TextAnchor.MiddleCenter, "Buttons");
             buttons.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
-            // 경기 인원: 랭킹전 · 친선전 · 봇 연습전이 모두 따른다
-            var players = UiKit.HBox(buttons, 12, 0, TextAnchor.MiddleCenter, "Players");
-            players.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            PlayerChoice(players, "다인전", MatchContext.PolygonPlayers);
-            PlayerChoice(players, "4인 개인전", 4);
-            PlayerChoice(players, "1:1 대전", 2);
-            // 대전 종류를 고르면 덱 선택(C09 대전 준비)을 거쳐 시작한다
-            var ranked = UiKit.Button(buttons, "랭킹전 매칭", BtnStyle.Play,
-                () => DeckBuilderScreen.OpenForBattle(Ui, "랭킹전", () => Ui.Go(MetaScreenId.Queue)), 440, 84, UiTheme.FontTitle + 2);
-            ranked.interactable = !MetaState.Offline;
-            UiKit.Halo(ranked.transform, UiTheme.Purple);
-
-            var pair = UiKit.HBox(buttons, 16, 0, TextAnchor.MiddleCenter, "Pair");
-            pair.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            var friendly = UiKit.Button(pair, "친선전", BtnStyle.Info, () => Ui.Go(MetaScreenId.Room), 212, 68, UiTheme.FontTitle - 2);
-            friendly.interactable = !MetaState.Offline;
-            UiKit.Button(pair, "봇 연습전", BtnStyle.Info, () => DeckBuilderScreen.OpenForBattle(Ui, "봇 연습전",
-                () => MetaFlow.Instance.StartMatch(new MatchContext { Mode = MatchResultService.ModeBot, OpponentName = "Bot", OpponentRating = MetaState.Rating, OpponentBot = true, Players = MetaState.PreferredPlayers })),
-                212, 68, UiTheme.FontTitle - 2);
-            UiKit.Button(buttons, "튜토리얼", BtnStyle.Ghost, () => Ui.Go(MetaScreenId.Tutorial), 300, 58, UiTheme.FontBody);
-
-            UiKit.Spacer(col, 0, 30);
-            UiKit.Label(col, "손가락으로 가리키고 엄지 · 검지를 집으면 선택", UiTheme.FontSmall - 2, UiTheme.Alpha(UiTheme.PurpleLight, 0.6f), false, TextAnchor.MiddleCenter)
-                 .horizontalOverflow = HorizontalWrapMode.Overflow;
+            // 대전 모드(경기 인원)를 먼저 고르면 그 아래에 랭킹전 · 봇 연습전 · 친선전이 열린다
+            PlayerChoice(buttons, "다인전", MatchContext.PolygonPlayers);
+            PlayerChoice(buttons, "4인 개인전", 4);
+            PlayerChoice(buttons, "1:1 대전", 2);
+            UiKit.Button(buttons, "← 돌아가기", BtnStyle.Ghost, () => ChooseMatch(false), 176, 48, UiTheme.FontSmall);
             if (MetaState.Offline)
             {
                 UiKit.Spacer(col, 0, 10);
@@ -112,12 +189,26 @@ namespace SpellboundVR.UI
 
         private void PlayerChoice(Transform parent, string label, int players)
         {
-            bool on = MetaState.PreferredPlayers == players;
-            UiKit.Button(parent, label, on ? BtnStyle.Info : BtnStyle.Ghost, () =>
+            bool on = _modePicked && MetaState.PreferredPlayers == players;
+            UiKit.Button(parent, label, on ? BtnStyle.Play : BtnStyle.Info, () =>
             {
+                _modePicked = !on;
                 MetaState.PreferredPlayers = players;
                 Redraw();
-            }, 180, 54, UiTheme.FontBody);
+            }, 440, 72, UiTheme.FontTitle);
+            if (!on) return;
+
+            // 대전 종류를 고르면 덱 선택(C09 대전 준비)을 거쳐 시작한다
+            var kinds = UiKit.HBox(parent, 12, 0, TextAnchor.MiddleCenter, "Kinds");
+            kinds.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            var ranked = UiKit.Button(kinds, "랭킹전", BtnStyle.Info,
+                () => DeckBuilderScreen.OpenForBattle(Ui, "랭킹전", () => Ui.Go(MetaScreenId.Queue)), 138, 60, UiTheme.FontBody);
+            ranked.interactable = !MetaState.Offline;
+            UiKit.Button(kinds, "봇전", BtnStyle.Info, () => DeckBuilderScreen.OpenForBattle(Ui, "봇 연습전",
+                () => MetaFlow.Instance.StartMatch(new MatchContext { Mode = MatchResultService.ModeBot, OpponentName = "Bot", OpponentRating = MetaState.Rating, OpponentBot = true, Players = MetaState.PreferredPlayers })),
+                138, 60, UiTheme.FontBody);
+            var friendly = UiKit.Button(kinds, "친선전", BtnStyle.Info, () => Ui.Go(MetaScreenId.Room), 138, 60, UiTheme.FontBody);
+            friendly.interactable = !MetaState.Offline;
         }
 
         // ── 왼쪽: 내 마법사 · 마법서 ─────────────────────────────
@@ -183,7 +274,7 @@ namespace SpellboundVR.UI
 
             // 스킬 테스트: 덱과 상관없이 19종 룬을 모두 그려 볼 수 있는 봇전 (GameBootstrap.recognizeAllRunes)
             var test = UiKit.Card(card, 18, 8, "SkillTest", new Color(0.03f, 0.2f, 0.26f, 0.35f), UiTheme.Alpha(UiTheme.Cyan, 0.45f));
-            UiKit.Label(test, "스킬 테스트 (19종 전부)", UiTheme.FontBody - 2, UiTheme.Hex(0xcffafe), true);
+            UiKit.Label(test, "스킬 테스트 (19종 전부)", UiTheme.FontBody - 2, UiTheme.Text, true);
             UiKit.Label(test, "봇전에서 덱 밖의 룬도 그려서 바로 시전", UiTheme.FontSmall - 4, UiTheme.Text3);
             UiKit.Button(test, "시작", BtnStyle.Info, () =>
             {
@@ -196,8 +287,8 @@ namespace SpellboundVR.UI
 
         private static RectTransform SidePanel(Transform parent, string name)
         {
-            var card = UiKit.Card(parent, 26, 12, name, new Color(8 / 255f, 6 / 255f, 24 / 255f, 0.78f), UiTheme.Alpha(UiTheme.Purple, 0.3f));
-            UiKit.Size(card, 440, 900);
+            var card = UiKit.Card(parent, 26, 12, name, UiTheme.Panel, UiTheme.Alpha(UiTheme.Purple, 0.3f));
+            card.sizeDelta = new Vector2(440f, 900f);
             return card;
         }
 
@@ -209,7 +300,7 @@ namespace SpellboundVR.UI
         private void Item(Transform parent, string title, string sub, MetaScreenId target, int badge = 0)
         {
             var b = UiKit.Button(parent, "", BtnStyle.Ghost, () => Ui.Go(target), -1, 78);
-            b.GetComponent<Image>().sprite = UiTheme.Cut(new Color(0.12f, 0.06f, 0.28f, 0.28f), UiTheme.Alpha(UiTheme.Purple, 0.28f), 8, 2);
+            b.GetComponent<Image>().sprite = UiTheme.Cut(UiTheme.Panel2, UiTheme.Alpha(UiTheme.Purple, 0.28f), 8, 2);
             UiKit.Clear(b.transform);
             var row = UiKit.Stretch(UiKit.HBox(b.transform, 12, 0, TextAnchor.MiddleLeft, "Row"), 20, 0, 18, 0);
             row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;

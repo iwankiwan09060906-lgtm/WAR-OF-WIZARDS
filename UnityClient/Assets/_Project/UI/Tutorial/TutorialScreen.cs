@@ -2,7 +2,7 @@
 //   왼쪽: 동작 목록 5개 (본 동작은 청록 "확인") · 가운데: 큰 표시 + 이름 · 설명 · PC 키 · 연습 구역 · 오른쪽: n / 5 · 다음 · 건너뛰기
 //   프로토타입의 Fireball / Shield / Lightning 3동작 대신 시전 흐름 그대로:
 //     핀치로 룬 그리기 → 주먹(인식) → 검지 포인팅 3초(조준 · 시전) · 손바닥(취소) · 왼손 휘두르기(이동)
-//   "연습" = 스킬 테스트 봇전 (덱 밖의 19종 룬도 바로 시전, 쿨타임 · 횟수 없음).
+//   "연습" = 손패와 마나 규칙을 적용한 90초 봇전.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -24,7 +24,7 @@ namespace SpellboundVR.UI
             {
                 Name = "룬 그리기", Gesture = "Pinch Draw", Color = UiTheme.PurpleLight, Art = "S03",
                 Description = "스킬 손(기본 오른손)의 엄지와 검지를 집은 채 허공에 룬을 그립니다.\n여러 획이면 손가락을 뗐다가 다시 집어 이어 그리세요.",
-                Hold = "그린 모양은 덱 8장의 룬과 비교해 가장 닮은 스킬로 인식됩니다",
+                Hold = "대전에서는 마나가 충분한 손패의 룬을 인식합니다. 스킬을 쓰면 대기열에서 한 장이 들어옵니다",
                 PcKeys = "마우스 왼쪽 드래그",
             },
             new Step
@@ -44,7 +44,7 @@ namespace SpellboundVR.UI
             new Step
             {
                 Name = "손바닥 취소", Gesture = "Open Palm", Color = UiTheme.Enemy, Art = "S05",
-                Description = "룬을 그린 뒤 · 조준 중에 스킬 손 손바닥을 활짝 펴면 취소됩니다.\n취소하면 쿨타임 · 횟수가 줄지 않습니다.",
+                Description = "룬을 그린 뒤 · 조준 중에 스킬 손 손바닥을 활짝 펴면 취소됩니다.\n취소하면 마나가 들지 않고 손패가 유지됩니다.",
                 Hold = "잘못 그렸을 때 바로 손바닥",
                 PcKeys = "X 또는 마우스 오른쪽",
             },
@@ -61,6 +61,7 @@ namespace SpellboundVR.UI
         private readonly HashSet<int> _seen = new HashSet<int>();
 
         public override string Title => "제스처 튜토리얼";
+        public override bool ShowBackToLobby => !MetaFlow.RequiresTutorial;
 
         protected override void OnOpen()
         {
@@ -96,7 +97,7 @@ namespace SpellboundVR.UI
                 var b = UiKit.Button(col, "", BtnStyle.Ghost, () => Select(idx), -1, 104);
                 b.GetComponent<Image>().sprite = on
                     ? UiTheme.Cut(new Color(0.30f, 0.14f, 0.62f, 0.4f), UiTheme.Alpha(UiTheme.Purple, 0.65f), 10, 2)
-                    : UiTheme.Cut(new Color(0.12f, 0.06f, 0.28f, 0.2f), UiTheme.Alpha(UiTheme.Purple, 0.2f), 8, 2);
+                    : UiTheme.Cut(UiTheme.Panel2, UiTheme.Alpha(UiTheme.Purple, 0.2f), 8, 2);
                 UiKit.Clear(b.transform);
                 if (on) UiKit.Halo(b.transform, UiTheme.Purple, 0.16f, 24, 16);
                 var r = UiKit.Stretch(UiKit.HBox(b.transform, 16, 0, TextAnchor.MiddleLeft, "Row"), 16, 0, 16, 0);
@@ -142,7 +143,7 @@ namespace SpellboundVR.UI
             var desc = UiKit.Label(col, s.Description, UiTheme.FontBody, UiTheme.Text2, false, TextAnchor.MiddleCenter);
             UiKit.Size(desc, 820, -1);
 
-            var tip = UiKit.CardRow(col, 18, 18, "Tip", new Color(0.12f, 0.06f, 0.28f, 0.25f), UiTheme.Alpha(UiTheme.Purple, 0.3f));
+            var tip = UiKit.CardRow(col, 18, 18, "Tip", UiTheme.Panel2, UiTheme.Alpha(UiTheme.Purple, 0.3f));
             UiKit.Size(tip, 820, -1);
             var tipTxt = UiKit.VBox(tip, 4, 0, TextAnchor.MiddleLeft, "Text");
             UiKit.Size(tipTxt, -1, -1, 1);
@@ -154,7 +155,7 @@ namespace SpellboundVR.UI
             zone.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             zone.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
             UiKit.Size(zone, 620, -1);
-            UiKit.Label(zone, "연습 구역 — 봇전에서 19종 룬을 직접 그려 보세요", UiTheme.FontSmall, UiTheme.PurpleLight, false, TextAnchor.MiddleCenter);
+            UiKit.Label(zone, "90초 봇전에서 손패 순환과 마나를 연습합니다", UiTheme.FontSmall, UiTheme.PurpleLight, false, TextAnchor.MiddleCenter);
             var practice = UiKit.Button(zone, "연습 시작", BtnStyle.Info, StartPractice, 260, 56);
             practice.GetComponentInChildren<Text>().color = s.Color;
         }
@@ -169,15 +170,15 @@ namespace SpellboundVR.UI
             if (_active < Steps.Length - 1)
             {
                 var next = UiKit.Button(col, "다음 →", BtnStyle.Play, () => Select(_active + 1), -1, 66, UiTheme.FontTitle - 4);
-                UiKit.Halo(next.transform, UiTheme.Purple);
+
             }
             else
             {
                 var go = UiKit.Button(col, "전투 연습 시작", BtnStyle.Play, StartPractice, -1, 66, UiTheme.FontTitle - 4);
-                UiKit.Halo(go.transform, UiTheme.Purple);
+
             }
             if (_active > 0) UiKit.Button(col, "← 이전", BtnStyle.Ghost, () => Select(_active - 1), -1, 54);
-            UiKit.Button(col, "건너뛰기", BtnStyle.Text, () => Ui.Go(MetaScreenId.Lobby), -1, 48, UiTheme.FontSmall);
+            if (ShowBackToLobby) UiKit.Button(col, "로비로", BtnStyle.Text, () => Ui.Go(MetaScreenId.Lobby), -1, 48, UiTheme.FontSmall);
         }
 
         private void Select(int idx)
@@ -190,7 +191,7 @@ namespace SpellboundVR.UI
         private static void StartPractice()
         {
             if (MetaState.Deck.Count == 0) MetaState.Deck = new List<string> { "S03", "S07", "S08", "S01", "S11", "S13", "H01", "H04" };
-            MetaFlow.Instance.StartMatch(new MatchContext { Mode = "", OpponentName = "Bot (연습)", OpponentRating = MetaState.Rating, OpponentBot = true });
+            MetaFlow.Instance.StartMatch(new MatchContext { TutorialPractice = true, Mode = "", OpponentName = "Bot (연습)", OpponentRating = MetaState.Rating, OpponentBot = true });
         }
 
         /// <summary>로마 숫자 메달 (색 고리 + Cinzel 숫자) — 프로토타입 GestureIcon 자리</summary>

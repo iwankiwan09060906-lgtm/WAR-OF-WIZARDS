@@ -86,6 +86,14 @@ namespace SpellboundVR.Backend
             BackendClient.Instance.Post<PasswordResetRequestDto, MessageDto>("/api/auth/password-reset", req, res => onSuccess?.Invoke(res.message), onError);
         }
 
+        public static void CompleteTutorial()
+        {
+            var user = CurrentUser;
+            if (user == null || !user.tutorialRequired) return;
+            BackendClient.Instance.PostEmpty<MessageDto>("/api/auth/tutorial/complete",
+                _ => user.tutorialRequired = false, _ => { });
+        }
+
         public static void Logout()
         {
             if (BackendClient.Instance.HasToken)

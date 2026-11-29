@@ -36,10 +36,10 @@ namespace SpellboundVR.Server
             if (KeyInput.Down(Key.F6)) Run("Away HP 1", () => sim.DebugSetHp(Team.Away, 1f));
             if (KeyInput.Down(Key.F7)) Run("5분 강화 즉시 발동", sim.DebugForceScalingStage);
             if (KeyInput.Down(Key.F8))
-                Run("쿨타임 초기화", () =>
+                Run("마나 충전", () =>
                 {
-                    sim.DebugResetCooldowns(Team.Home);
-                    sim.DebugResetCooldowns(Team.Away);
+                    sim.DebugFillMana(Team.Home);
+                    sim.DebugFillMana(Team.Away);
                 });
         }
 

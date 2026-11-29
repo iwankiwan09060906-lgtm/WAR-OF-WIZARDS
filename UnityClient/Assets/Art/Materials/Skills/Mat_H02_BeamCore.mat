@@ -90,7 +90,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Blend2: 1
-    - _Brightness: 3
+    - _Brightness: 2.1
     - _BumpScale: 1
     - _CullMode: 0
     - _Cutoff: 0.5
@@ -139,11 +139,11 @@ Material:
     - _DistortionSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _DistortionSpeedXYPowerZ: {r: 0, g: 0, b: 0, a: 0}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _FlowSpeed: {r: 0, g: -6, b: 0, a: 0}
+    - _FlowSpeed: {r: 0, g: -3.8, b: 0, a: 0}
     - _FresnelColor: {r: 1, g: 1, b: 1, a: 1}
     - _OverlayColor: {r: 1, g: 1, b: 1, a: 1}
     - _OverlayFlowSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _SpeedMainTexUVNoiseZW: {r: 0, g: 0, b: 0, a: 0}
-    - _TintColor: {r: 2, g: 2, b: 2, a: 2}
+    - _TintColor: {r: 1.4, g: 1.022, b: 0.448, a: 1.4}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

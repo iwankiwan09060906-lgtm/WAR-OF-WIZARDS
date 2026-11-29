@@ -12,7 +12,6 @@ namespace SpellboundVR.UI
 {
     public sealed class ResultScreen : MetaScreen
     {
-        private Image[] _rays;
 
         public override string Title => null;
         public override bool ShowBackToLobby => false;
@@ -32,7 +31,6 @@ namespace SpellboundVR.UI
 
         protected override void Build(RectTransform body)
         {
-            _rays = null;
             var m = MetaState.LastMatch;
             if (m == null)
             {
@@ -46,7 +44,6 @@ namespace SpellboundVR.UI
             bool lose = m.Result == MatchResult.Lose;
             Color accent = lose ? UiTheme.Enemy : UiTheme.Purple;
 
-            if (win) BuildRays(body);
 
             var col = UiKit.Stretch(UiKit.VBox(body, 26, 0, TextAnchor.MiddleCenter, "Result"));
             col.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
@@ -54,15 +51,10 @@ namespace SpellboundVR.UI
             // 결과 글자
             var head = UiKit.VBox(col, 4, 0, TextAnchor.MiddleCenter, "Head");
             head.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
-            UiKit.Kicker(head, "Battle Complete", UiTheme.PurpleLight, TextAnchor.MiddleCenter, 16);
-            string word = win ? "VICTORY" : lose ? "DEFEATED" : m.Result == MatchResult.Void ? "VOID" : "DRAW";
-            if (m.Place > 1) word = m.Place + PlaceSuffix(m.Place) + " PLACE";
-            var big = UiKit.Display(head, word, 150, lose ? UiTheme.Enemy : UiTheme.Text, TextAnchor.MiddleCenter, true);
-            UiKit.Size(big, -1, 170);
-            if (win) UiGradient.Apply(big, UiTheme.PurpleLight, UiTheme.Cyan, UiTheme.PurpleLight, 0.35f);
-            else if (!lose) UiGradient.Apply(big, UiTheme.PurplePale, UiTheme.Text2, UiTheme.PurplePale);
-            string sub = win ? "The realm is yours, Wizard" : lose ? "The shadows claim you" : "The duel ends in balance";
-            UiKit.Kicker(head, sub, win ? UiTheme.Hex(0x67e8f9) : lose ? UiTheme.Hex(0xf87171) : UiTheme.Text2, TextAnchor.MiddleCenter, 20);
+            string word = win ? "승리" : lose ? "패배" : m.Result == MatchResult.Void ? "경기 무효" : "무승부";
+            if (m.Place > 1) word = m.Place + "위";
+            var big = UiKit.Display(head, word, 94, lose ? UiTheme.Enemy : UiTheme.Text, TextAnchor.MiddleCenter);
+            UiKit.Size(big, -1, 115);
             string reason = $"{MetaState.ModeName(m.Mode)} · {m.OpponentName} 상대" + (string.IsNullOrEmpty(m.Reason) ? "" : "  ·  " + m.Reason);
             UiKit.Label(head, reason, UiTheme.FontBody - 2, UiTheme.Text2, false, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
 
@@ -85,12 +77,11 @@ namespace SpellboundVR.UI
                 else if (m.Mode == MatchResultService.ModeFriendly) MetaFlow.Instance.ReturnTo(MetaScreenId.Room);
                 else MetaFlow.Instance.ReturnTo(MetaScreenId.Countdown); // 봇 연습 · 스킬 테스트: 같은 상대로 바로
             }, 320, 76, UiTheme.FontTitle - 2);
-            UiKit.Halo(play.transform, UiTheme.Purple);
+
             UiKit.Button(actions, "로비로", BtnStyle.Info, () => MetaFlow.Instance.ReturnTo(MetaScreenId.Lobby), 260, 76, UiTheme.FontTitle - 2);
             UiKit.Button(actions, "게임 종료", BtnStyle.Ghost, () => MetaFlow.Instance.QuitGame(), 200, 76, UiTheme.FontBody);
         }
 
-        private static string PlaceSuffix(int place) => place == 2 ? "ND" : place == 3 ? "RD" : "TH";
 
         /// <summary>모서리 강조 상자 — 랭킹전은 레이팅 변화, 나머지는 전적 저장 상태</summary>
         private static void BuildRatingBox(Transform parent, MatchRecord m, Color accent, bool lose)
@@ -135,7 +126,7 @@ namespace SpellboundVR.UI
             var box = UiKit.VBox(parent, 4, 0, TextAnchor.MiddleCenter, "Stat");
             box.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(16, 16, 16, 16);
             var img = box.gameObject.AddComponent<Image>();
-            img.sprite = UiTheme.Cut(new Color(0.12f, 0.06f, 0.28f, 0.22f), UiTheme.Alpha(UiTheme.Purple, 0.25f), 0, 2);
+            img.sprite = UiTheme.Cut(UiTheme.Panel2, UiTheme.Alpha(UiTheme.Purple, 0.25f), 0, 2);
             img.type = Image.Type.Sliced;
             UiKit.Size(box, 230, -1);
             UiKit.Display(box, value, UiTheme.FontHeadline, color, TextAnchor.MiddleCenter);
@@ -143,35 +134,5 @@ namespace SpellboundVR.UI
         }
 
         /// <summary>승리 빛줄기 — 가운데에서 45도 간격으로 8개, 차례로 숨 쉬듯 밝아진다</summary>
-        private void BuildRays(RectTransform body)
-        {
-            var root = UiKit.Node(body, "Rays");
-            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
-            root.sizeDelta = Vector2.zero;
-            _rays = new Image[8];
-            for (int i = 0; i < 8; i++)
-            {
-                var ray = UiKit.Panel(root, UiTheme.Alpha(UiTheme.PurpleLight, 0.12f), null, "Ray");
-                var rt = ray.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.pivot = new Vector2(0.5f, 0f);
-                rt.sizeDelta = new Vector2(2f, 480f);
-                rt.localRotation = Quaternion.Euler(0, 0, i * 45f);
-                UiGradient.Apply(ray, UiTheme.Alpha(UiTheme.PurpleLight, 0f), UiTheme.Alpha(UiTheme.PurpleLight, 0.05f), UiTheme.Alpha(UiTheme.PurpleLight, 0.14f), 0f, true);
-                _rays[i] = ray;
-            }
-        }
-
-        public override void Tick(float dt)
-        {
-            if (_rays == null) return;
-            float t = Time.unscaledTime;
-            for (int i = 0; i < _rays.Length; i++)
-            {
-                if (_rays[i] == null) continue;
-                float a = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(t * Mathf.PI - i * 0.8f));
-                _rays[i].color = new Color(1f, 1f, 1f, a);
-            }
-        }
     }
 }

@@ -12,8 +12,6 @@ namespace SpellboundVR.Contracts.Mocks
         public event Action<Team, int, int> OnHpChanged;
         public event Action<Team, Column> OnPositionChanged;
         public event Action<int, SlotState> OnSlotStateChanged;
-        public event Action<int, float> OnSlotCooldownStarted;
-        public event Action<int, int> OnHighPowerUsesChanged;
         public event Action<string> OnCastRejected;
         public event Action<int, string, bool, float> OnStatusEffectChanged;
         public event Action<Team, bool, bool> OnDefenseLayerChanged;
@@ -31,8 +29,6 @@ namespace SpellboundVR.Contracts.Mocks
         public void RaiseHpChanged(Team team, int current, int max) => OnHpChanged?.Invoke(team, current, max);
         public void RaisePositionChanged(Team team, Column column) => OnPositionChanged?.Invoke(team, column);
         public void RaiseSlotStateChanged(int slot, SlotState state) => OnSlotStateChanged?.Invoke(slot, state);
-        public void RaiseSlotCooldownStarted(int slot, float duration) => OnSlotCooldownStarted?.Invoke(slot, duration);
-        public void RaiseHighPowerUsesChanged(int slot, int remaining) => OnHighPowerUsesChanged?.Invoke(slot, remaining);
         public void RaiseCastRejected(string reason) => OnCastRejected?.Invoke(reason);
         public void RaiseStatusEffectChanged(int target, string effectId, bool active, float remaining) => OnStatusEffectChanged?.Invoke(target, effectId, active, remaining);
         public void RaiseDefenseLayerChanged(Team team, bool towerAlive, bool nexusAlive) => OnDefenseLayerChanged?.Invoke(team, towerAlive, nexusAlive);

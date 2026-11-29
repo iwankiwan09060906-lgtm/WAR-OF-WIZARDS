@@ -35,7 +35,7 @@ MonoBehaviour:
   OffMapDistance: 26
   OffMapHeight: 12
   OffMapArrivalHeight: 5
-  OffMapFlightSeconds: 1.5
+  OffMapFlightSeconds: 1.25
   OffMapVisualScale: 1
   TickInterval: 0.5
   TickDamageRamp: 0

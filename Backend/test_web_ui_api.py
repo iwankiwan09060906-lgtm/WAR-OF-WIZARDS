@@ -159,6 +159,11 @@ def run_checks(unity):
     groups = [call("POST", "/api/auth/login", {"email": f"{i}조", "password": str(i) * 4})[1] for i in range(1, 5)]
     check("공식 팀 계정 1조/1111 ~ 4조/4444 아이디로 로그인", all(g.get("nickname") == f"{i}조" and g.get("official") is True
                                                          for i, g in enumerate(groups, 1)), str(groups[0]))
+    check("기존 팀 계정은 튜토리얼 생략", all(g["tutorialRequired"] is False for g in groups))
+    st, _, _ = call("POST", "/api/auth/tutorial/complete")
+    check("튜토리얼 완료는 인증 필요", st == 401)
+    st, guest, _ = call("POST", "/api/auth/guest", {"nickname": f"Guest{random.randint(1000, 9999)}"})
+    check("새 게스트는 튜토리얼 필요", st == 200 and guest["tutorialRequired"] is True)
     st, r, _ = call("POST", "/api/auth/login", {"email": "group3@wow.dev", "password": "3333"})
     check("Unity 로그인 화면용 이메일 group3@wow.dev 로도 로그인", st == 200 and r["nickname"] == "3조")
     st, r, _ = call("POST", "/api/auth/login", {"id": "2조", "password": "2222"})
@@ -217,6 +222,14 @@ def run_checks(unity):
     print("[새 가입자 2명: 친구 요청 → 수락 → 초대 → 친선전 룸]")
     a = register("A")
     b = register("B")
+    check("신규 계정은 튜토리얼 필요", a["tutorialRequired"] is True)
+    st, me, _ = call("GET", "/api/auth/me", token=a["accessToken"])
+    check("미완료 계정은 세션 복구 시에도 튜토리얼 필요", st == 200 and me["tutorialRequired"] is True)
+    for _ in range(2):
+        st, _, _ = call("POST", "/api/auth/tutorial/complete", token=a["accessToken"])
+        assert st == 200
+    check("완료한 계정은 재로그인 시 튜토리얼 생략", login(a["email"], "pass1234")["tutorialRequired"] is False)
+    check("완료는 본인 계정에만 적용", call("GET", "/api/auth/me", token=b["accessToken"])[1]["tutorialRequired"] is True)
     ta, tb = a["accessToken"], b["accessToken"]
     pa = call("GET", f"/api/players/{a['playerId']}")[1]
     check("새 가입자 레이팅 1000", pa["rating"] == 1000)

@@ -150,6 +150,7 @@ namespace SpellboundVR.Combat
         /// 로컬 개발 전용: 덱 밖 룬도 SlotIndex = -1 로 시전 허용 (쿨타임 · 횟수 없음). PC 서버에서는 끈다.
         /// </summary>
         public bool AllowTestCasts { get; set; }
+        public float PracticeTimeLimit { get; set; }
 
         /// <summary>§37 디버깅: 시전 확정 · 거절을 콘솔에 남긴다 (서버 창 · 에디터)</summary>
         public bool LogCasts { get; set; } = true;
@@ -248,7 +249,7 @@ namespace SpellboundVR.Combat
 
             // 카운트다운 중(시전 불가 구간)에 도착한 덱은 즉시 슬롯에 반영한다
             if (_phase == MatchPhase.Countdown)
-                SlotCooldownService.Initialize(Players[(int)team], _decks[(int)team], Catalog, Rules);
+                HandRotationService.Initialize(Players[(int)team], _decks[(int)team], Catalog);
         }
 
         private int[] BuildFallbackDeck()
@@ -432,7 +433,7 @@ namespace SpellboundVR.Combat
             for (int t = 0; t < Players.Length; t++)
             {
                 var p = Players[t];
-                SlotCooldownService.Update(p, _matchTime);
+                if (p.Present && p.Alive) p.Mana = Mathf.Min(PlayerState.MaxMana, p.Mana + dt * PlayerState.ManaPerSecond);
                 if (p.Preview.Phase != CastPreviewPhase.None && (!p.Alive || _matchTime > p.PreviewUntil)) p.ClearPreview();
             }
 
@@ -457,6 +458,8 @@ namespace SpellboundVR.Combat
             }
             var outcome = MatchResultResolver.Evaluate(Players[0], Players[1], _matchTime, Rules);
             if (outcome.Decided) EndMatch(outcome);
+            else if (PracticeTimeLimit > 0f && _matchTime >= PracticeTimeLimit)
+                EndMatch(new MatchOutcome { Decided = true, Winner = MatchWinner.Draw, Reason = MatchEndReason.Draw });
         }
 
         private void ProcessQueue()
@@ -503,10 +506,10 @@ namespace SpellboundVR.Combat
                 Debug.Log($"[MatchSimulation] 시전 확정 {team}{(caster.IsBot ? "(Bot)" : "")} {(testCast ? "테스트" : "슬롯" + (request.SlotIndex + 1))} {def.Code} {def.DisplayName} " +
                           $"열 {request.TargetColumn} 깊이 {request.TargetDepth:0.00}{(focus > 1f ? " 집중x" + focus.ToString("0.0") : "")} t={_matchTime:0.0}");
 
-            // 시전 확정 → 쿨타임 시작 (§13.4), 활동 기록 (§10)
+            // Spend mana and rotate the card only after all cast checks pass.
             if (!testCast)
             {
-                SlotCooldownService.Consume(caster, request.SlotIndex, _matchTime, Rules, def.Tier, _scaling.Stage, def.CooldownOverride);
+                HandRotationService.Consume(caster, request.SlotIndex, def.ManaCost);
                 _sink.OnCastAccepted(team, request.SlotIndex, request.SpellId);
             }
             caster.LastActivityTime = _matchTime;
@@ -897,7 +900,7 @@ namespace SpellboundVR.Combat
             for (int t = 0; t < TeamUtil.TeamCount; t++)
             {
                 if (Players[t].Present && Players[t].IsBot) JoinBot((Team)t);
-                SlotCooldownService.Initialize(Players[t], _decks[t], Catalog, Rules);
+                HandRotationService.Initialize(Players[t], _decks[t], Catalog);
             }
             Debug.Log($"[MatchSimulation] 경기 #{_matchSerial} 카운트다운 시작");
         }
@@ -1094,14 +1097,9 @@ namespace SpellboundVR.Combat
             _scaling.ForceNextStage();
         }
 
-        public void DebugResetCooldowns(Team team)
+        public void DebugFillMana(Team team)
         {
-            var p = Players[(int)team];
-            for (int i = 0; i < p.Slots.Length; i++)
-            {
-                ref SlotRuntime s = ref p.Slots[i];
-                if (s.State == SlotState.Cooldown) s.CooldownEndTime = _matchTime;
-            }
+            Players[(int)team].Mana = PlayerState.MaxMana;
         }
     }
 }

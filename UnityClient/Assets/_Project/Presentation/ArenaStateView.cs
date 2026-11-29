@@ -12,7 +12,7 @@
 //   · 전투 중 생성 · 파괴 대신 풀을 쓴다 (§17).
 //   · S11 도끼 전사: 전장에서 폭발과 함께 솟아나고 충격파 + 돌 파편 10개 (3초 뒤 삭제) · S12 드래곤: 내려앉으면 바람이 인다
 //   · S03 파이어볼: 용암 바위 구체(Lavabrick)가 앞장서 떨어지고 그 뒤로 이펙트 팩 불길(짧게) + 튀는 불씨
-//   · S13 터렛: StoneKeep Tower_c 탑 (예전 탑의 1.5배 높이) 위에 궁수 · S04 화살은 전장 바닥에 꽂힌다 · S05 토네이도 = EzTornado
+//   S13 uses the StoneKeep battlements and rooftop deck; H06 uses the ZNS3D hut.
 
 using System.Collections.Generic;
 using SpellboundVR.Arena;
@@ -46,6 +46,9 @@ namespace SpellboundVR.Presentation
             public Renderer[] ModelRenderers;
             /// <summary>솟아나는 등장 연출 시작 시각 (-1 = 없음)</summary>
             public float PopStart = -1f;
+            public float RoarUntil;
+            public Transform TurretHead;
+            public Transform Muzzle;
         }
 
         /// <summary>날아가는 돌 파편 · 퍼지는 충격파 · 바닥에 꽂힌 화살 (표시 전용)</summary>
@@ -59,7 +62,6 @@ namespace SpellboundVR.Presentation
             /// <summary>충격파 고리 (null 이면 파편 · 화살)</summary>
             public Material Wave;
             /// <summary>바닥에 꽂힌 화살 — 움직이지 않고 시간이 되면 풀로 돌려보낸다</summary>
-            public bool Stuck;
         }
 
         /// <summary>도끼 전사 등장 파편에 쓰는 AEGIS 돌 (VFXCatalog)</summary>
@@ -67,6 +69,7 @@ namespace SpellboundVR.Presentation
 
         /// <summary>Animator int 파라미터: 0 이동 · 1 공격 · 2 돌파(이동) · 3 빙결 · 4 회오리 (UnitVisualState)</summary>
         private static readonly int AnimStateHash = Animator.StringToHash("State");
+        private const int DragonRoarState = 5;
 
         private sealed class StructureView
         {
@@ -120,13 +123,13 @@ namespace SpellboundVR.Presentation
 
         [Header("소환수 · 설치물 모델 크기 배율 (MDL_* 프리팹 기준)")]
         [Tooltip("S11 도끼 전사 — 미니언 사이에서 눈에 띄게 크게")]
-        public float axeOrcScale = 1.125f;
+        public float axeOrcScale = 1.6875f;
         [Tooltip("S12 드래곤 — 날개 폭 6m 프리팹 기준")]
         public float dragonScale = 1.65f;
         [Tooltip("S13 터렛")]
-        public float turretScale = 0.6f;
+        public float turretScale = 0.42f;
         [Tooltip("H06 소환탑")]
-        public float summonHutScale = 0.6f;
+        public float summonHutScale = 0.40f;
 
         [Header("타워 · 넥서스 파괴")]
         [Tooltip("파괴 폭발 연출 크기 배율")]
@@ -143,18 +146,18 @@ namespace SpellboundVR.Presentation
         private ArenaGeometry _arena;
         private readonly Dictionary<int, UnitView> _units = new Dictionary<int, UnitView>(64);
         private readonly Dictionary<int, GameObject> _projectiles = new Dictionary<int, GameObject>(64);
+        private readonly List<TrailRenderer> _projectileTrails = new List<TrailRenderer>(3);
         private readonly Dictionary<GameObject, Renderer[]> _modelRenderers = new Dictionary<GameObject, Renderer[]>(128);
         private readonly List<int> _removeBuffer = new List<int>(64);
         private readonly List<Debris> _debris = new List<Debris>(32);
         /// <summary>바닥에 꽂힐 화살 투사체 Id → 마지막 서버 위치</summary>
-        private readonly Dictionary<int, Vector3> _arrows = new Dictionary<int, Vector3>(16);
         private readonly ObjectPool[,] _unitPools = new ObjectPool[TeamUtil.TeamCount, MinionDefinition.KindCount];
         private readonly Dictionary<int, ObjectPool> _projectilePools = new Dictionary<int, ObjectPool>();
         private Transform _poolRoot;
         private readonly StructureView[] _structures = new StructureView[MatchSnapshot.StructureCount];
         /// <summary>[0] = 아군 타워 총알, [1] = 적 타워 총알 (보는 사람 기준)</summary>
         private readonly ObjectPool[] _shotPools = new ObjectPool[2];
-        private ObjectPool _arrowShotPool;
+        private ObjectPool _turretBoltPool;
         private readonly List<TowerShot> _shots = new List<TowerShot>(16);
         /// <summary>진영마다 아바타 하나 — 로컬 플레이어 것만 끈다 (1:1 은 2개, 개인전은 4개)</summary>
         private sealed class AvatarView
@@ -162,6 +165,7 @@ namespace SpellboundVR.Presentation
             public Team Team;
             public Transform Root;
             public GameObject Shield, Reflect, Focus, Blind;
+            public Transform HpFill;
         }
 
         private readonly List<AvatarView> _avatars = new List<AvatarView>(4);
@@ -227,7 +231,7 @@ namespace SpellboundVR.Presentation
                 case MinionKind.AxeOrc: return 2.9f;
                 case MinionKind.Dragon: return 2.6f;
                 case MinionKind.Skeleton: return 1.3f;
-                case MinionKind.Turret: return 8.2f; // Tower_c 탑 (예전 탑의 1.5배)
+                case MinionKind.Turret: return 3.85f;
                 case MinionKind.SummonHut: return 4.4f;
                 default: return 1.4f;
             }
@@ -265,7 +269,7 @@ namespace SpellboundVR.Presentation
                 bool ally = i == 0;
                 _shotPools[i] = new ObjectPool(() => CreateTowerShotVisual(ally), poolRoot, 6, ally ? "TowerShot_Ally" : "TowerShot_Enemy");
             }
-            _arrowShotPool = new ObjectPool(CreateArrowShotVisual, poolRoot, 4, "TurretArrow");
+            _turretBoltPool = new ObjectPool(BattleSpellArt.CreateTurretBolt, poolRoot, 4, "TurretBolt");
 
             BuildStructures(); // 개인전 2 · 4번 구조물은 여기서 복제되므로 팀 아트 적용보다 먼저
             TeamArt.ApplyAll(LocalTeam);
@@ -279,10 +283,22 @@ namespace SpellboundVR.Presentation
         private GameObject CreateUnitVisual(Team team, MinionKind kind)
         {
             string modelName = ModelName(kind);
+            GameObject prefab = null;
+            if (_catalog != null) _catalog.TryGet(modelName, out prefab);
             GameObject go;
-            if (_catalog != null && _catalog.TryGet(modelName, out var prefab))
+            if (kind == MinionKind.Turret)
+            {
+                go = BattleSpellArt.CreateTurret(modelName, prefab != null ? prefab.transform.Find("StoneTower") : null);
+            }
+            else if (prefab != null)
             {
                 go = Instantiate(prefab);
+                if (kind == MinionKind.SummonHut)
+                {
+                    var portal = go.transform.Find("SpawnPortal");
+                    if (portal != null) VFXPlayer.MakeScalable(portal.gameObject);
+                    foreach (var collider in go.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+                }
             }
             else
             {
@@ -296,8 +312,6 @@ namespace SpellboundVR.Presentation
                     case MinionKind.AxeOrc: shape = PrimitiveType.Capsule; size = new Vector3(1.1f, 1.1f, 1.1f); break;
                     case MinionKind.Dragon: shape = PrimitiveType.Sphere; size = new Vector3(2f, 0.8f, 2.4f); break;
                     case MinionKind.Skeleton: shape = PrimitiveType.Capsule; size = new Vector3(0.4f, 0.45f, 0.4f); break;
-                    case MinionKind.Turret: shape = PrimitiveType.Cylinder; size = new Vector3(1.6f, 2.2f, 1.6f); break;
-                    case MinionKind.SummonHut: shape = PrimitiveType.Cube; size = new Vector3(2.2f, 3.2f, 2.2f); break;
                     default: shape = PrimitiveType.Capsule; size = new Vector3(0.55f, 0.41f, 0.55f); break;
                 }
                 var body = FallbackVisuals.Primitive(shape, "Body", FallbackVisuals.Opaque(FallbackVisuals.TeamColor(team)));
@@ -305,7 +319,6 @@ namespace SpellboundVR.Presentation
                 body.transform.localScale = size;
                 body.transform.localPosition = new Vector3(0f, shape == PrimitiveType.Cube ? size.y * 0.5f : size.y, 0f);
             }
-            if (kind == MinionKind.Turret) RebuildTurretTower(go.transform);
             // 모델 크기 배율: 자식(모델)만 키우고 줄인다 — HP바 두께 · 폭은 그대로
             float scale = ModelScale(kind);
             if (!Mathf.Approximately(scale, 1f))
@@ -319,51 +332,31 @@ namespace SpellboundVR.Presentation
             }
             var renderers = go.GetComponentsInChildren<Renderer>(true);
             _modelRenderers[go] = renderers;
-            ApplyTint(renderers, BaseTint(team, kind));
+            ApplyTint(renderers, BaseTint(team, kind), IsStructureKind(kind));
             AttachHpBar(go.transform, ScaledHpBarHeight(kind), IsStructureKind(kind) ? 1.4f : 0.6f);
             return go;
         }
 
-        /// <summary>
-        /// S13 터렛 탑을 StoneKeep Tower_c 로 바꾼다 — 예전 탑(StoneTower, 꼭대기 17 × 0.23)보다 1.5배 높게, 궁수(ArcherMount)는 새 꼭대기로.
-        /// Tower_c 가 카탈로그에 없으면 예전 탑 그대로.
-        /// </summary>
-        private void RebuildTurretTower(Transform model)
-        {
-            const float sink = -0.46f;          // 예전 탑과 같이 바닥에 살짝 묻는다
-            const float oldTop = 17f * 0.23f + sink;
-            const float newTopLocal = 22f;      // Tower_c 의 Top_b 높이 (원본 단위)
-            var oldTower = model.Find("StoneTower");
-            var archer = model.Find("ArcherMount");
-            if (oldTower == null || archer == null || _catalog == null || !_catalog.TryGet("Tower_c", out var towerPrefab)) return;
-            float top = oldTop * 1.5f;
-            var tower = Instantiate(towerPrefab, model, false).transform;
-            tower.name = "StoneTower";
-            tower.localPosition = new Vector3(0f, sink, 0f);
-            tower.localScale = Vector3.one * ((top - sink) / newTopLocal);
-            foreach (var t in tower.GetComponentsInChildren<Transform>(true))
-                if (t.name.StartsWith("Rubble")) t.gameObject.SetActive(false); // 무너진 돌무더기 장식은 빼고
-            foreach (var c in tower.GetComponentsInChildren<Collider>(true)) Destroy(c);
-            oldTower.SetParent(null, false); // 렌더러 목록 · 크기 배율에서 빠지게
-            Destroy(oldTower.gameObject);
-            archer.localPosition = new Vector3(archer.localPosition.x, top, archer.localPosition.z);
-        }
-
-        /// <summary>진영색 틴트 — 소환수 · 설치물은 원래 텍스처가 살도록 더 연하게</summary>
         private static Color BaseTint(Team team, MinionKind kind)
         {
             float k = (int)kind <= (int)MinionKind.Brute ? 0.45f : 0.2f;
             return Color.Lerp(Color.white, FallbackVisuals.TeamColor(team), k);
         }
 
-        private void ApplyTint(Renderer[] renderers, Color color)
+        private void ApplyTint(Renderer[] renderers, Color color, bool keepMaterialColor = false)
         {
             for (int i = 0; i < renderers.Length; i++)
             {
                 if (renderers[i] == null || renderers[i] is ParticleSystemRenderer) continue;
                 renderers[i].GetPropertyBlock(_block);
-                _block.SetColor("_Color", color);
-                _block.SetColor("_BaseColor", color);
+                Color tint = color;
+                if (keepMaterialColor)
+                {
+                    var material = renderers[i].sharedMaterial;
+                    if (material != null && material.HasProperty("_Color")) tint *= material.color;
+                }
+                _block.SetColor("_Color", tint);
+                _block.SetColor("_BaseColor", tint);
                 _block.SetColor("_TeamColor", color);
                 renderers[i].SetPropertyBlock(_block);
             }
@@ -389,7 +382,11 @@ namespace SpellboundVR.Presentation
                              (_catalog.TryGet(def.GetVfxPrefabName(VfxPart.Projectile), out prefab) || // S05 토네이도 = EzTornado (카탈로그 별칭)
                               // 맵 밖에서 날아오는 소환수: 유닛 모델이 그대로 날아온다
                               (IsFlyingSummon(def) && _catalog.TryGet(ModelName(def.SummonKind), out prefab)));
-            if (hasPrefab && def.SpellId == SpellIds.S03_Fireball)
+            if (spellId == SpellIds.S07_Gatling)
+            {
+                pool = new ObjectPool(BattleSpellArt.CreateBullet, _poolRoot, projectilePrewarm, "GatlingBullet");
+            }
+            else if (spellId == SpellIds.S03_Fireball)
             {
                 var source = prefab;
                 pool = new ObjectPool(() => CreateFireball(source), _poolRoot, 2, "Projectile_" + spellId);
@@ -402,7 +399,7 @@ namespace SpellboundVR.Presentation
                 {
                     var root = new GameObject("Tornado");
                     var inner = Instantiate(source, root.transform, false);
-                    inner.transform.localScale = Vector3.one * tornadoScale;
+                    inner.transform.localScale = Vector3.one * (tornadoScale * VFXPlayer.PartScale(spellId, VfxPart.Projectile));
                     VFXPlayer.MakeScalable(inner);
                     return root;
                 }, _poolRoot, 2, "Projectile_" + spellId);
@@ -426,7 +423,7 @@ namespace SpellboundVR.Presentation
         }
 
         /// <summary>S03 파이어볼 불길(월드 공간 파티클)이 뒤로 남는 길이 비율 — 길이 = 낙하 속도 × 파티클 수명</summary>
-        private const float FireballTrailRatio = 0.25f;
+        private const float FireballTrailRatio = 0.55f;
 
         /// <summary>파이어볼 용암 구체 지름 · 진행 방향으로 앞선 거리 (프리팹 단위 — 불꽃 입자 1.5 기준, 경기에서는 OffMapVisualScale 배)</summary>
         private const float FireballCoreSize = 0.6f;
@@ -442,14 +439,16 @@ namespace SpellboundVR.Presentation
         private GameObject CreateFireball(GameObject prefab)
         {
             var go = new GameObject("Fireball");
-            var flames = Instantiate(prefab, go.transform, false);
-            flames.transform.localPosition = new Vector3(0f, 0f, -FireballFlameBack); // 탄은 진행 방향(+Z)을 본다 — 불길은 뒤
-            foreach (var ps in flames.GetComponentsInChildren<ParticleSystem>(true))
+            if (prefab != null)
             {
-                var main = ps.main;
-                if (main.simulationSpace == ParticleSystemSimulationSpace.World) main.startLifetimeMultiplier *= FireballTrailRatio;
-                // 예전엔 불길 프리팹이 탄 루트라 자기 스케일로 키워졌다 — 자식이 된 루트 입자만 부모 크기를 따르게 (나머지는 예전과 같은 크기)
-                if (ps.gameObject == flames) main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                var flames = Instantiate(prefab, go.transform, false);
+                flames.transform.localPosition = Vector3.back * FireballFlameBack;
+                foreach (var ps in flames.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var main = ps.main;
+                    if (main.simulationSpace == ParticleSystemSimulationSpace.World) main.startLifetimeMultiplier *= FireballTrailRatio;
+                    if (ps.gameObject == flames) main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                }
             }
             if (_catalog != null && _catalog.TryGet("MDL_Fireball_Core", out var rock))
             {
@@ -457,6 +456,12 @@ namespace SpellboundVR.Presentation
                 core.name = "Core";
                 core.transform.localPosition = new Vector3(0f, 0f, FireballCoreLead); // 탄은 진행 방향(+Z)을 본다 — 구체가 앞, 불길이 뒤
                 core.transform.localRotation = Random.rotation;                        // 탄마다 다른 균열 무늬
+                core.transform.localScale = new Vector3(0.88f, 1.07f, 1.23f) * FireballCoreSize;
+            }
+            else
+            {
+                var core = FallbackVisuals.Primitive(PrimitiveType.Sphere, "MeteorCore", FallbackVisuals.Opaque(new Color(0.33f, 0.1f, 0.06f)));
+                core.transform.SetParent(go.transform, false);
                 core.transform.localScale = Vector3.one * FireballCoreSize;
             }
             AddEmbers(go.transform);
@@ -556,15 +561,6 @@ namespace SpellboundVR.Presentation
             return go;
         }
 
-        /// <summary>터렛 궁수 화살 (S04 화살 모델 재사용), 없으면 가는 막대</summary>
-        private GameObject CreateArrowShotVisual()
-        {
-            if (_catalog != null && _catalog.TryGet("VFX_Unit_Turret_Projectile", out var prefab)) return Instantiate(prefab);
-            var go = FallbackVisuals.Primitive(PrimitiveType.Cube, "TurretArrow", FallbackVisuals.Opaque(new Color(0.6f, 0.45f, 0.3f)));
-            go.transform.localScale = new Vector3(0.04f, 0.04f, 0.7f);
-            return go;
-        }
-
         private static GameObject CreateProjectileVisual()
         {
             var go = FallbackVisuals.Primitive(PrimitiveType.Sphere, "Projectile", FallbackVisuals.Opaque(new Color(1f, 0.9f, 0.3f)));
@@ -572,18 +568,20 @@ namespace SpellboundVR.Presentation
             return go;
         }
 
-        private static Transform AttachHpBar(Transform parent, float height, float width)
+        private const float AvatarBarWidth = 1.6f;
+
+        private static Transform AttachHpBar(Transform parent, float height, float width, Color? color = null, float thickness = 1f)
         {
             var bar = new GameObject("HpBar").transform;
             bar.SetParent(parent, false);
             bar.localPosition = new Vector3(0f, height, 0f);
             var bg = FallbackVisuals.Primitive(PrimitiveType.Cube, "Bg", FallbackVisuals.Opaque(new Color(0.1f, 0.1f, 0.1f)));
             bg.transform.SetParent(bar, false);
-            bg.transform.localScale = new Vector3(width, 0.06f, 0.02f);
-            var fill = FallbackVisuals.Primitive(PrimitiveType.Cube, "Fill", FallbackVisuals.Opaque(new Color(0.3f, 1f, 0.3f)));
+            bg.transform.localScale = new Vector3(width, 0.06f * thickness, 0.02f);
+            var fill = FallbackVisuals.Primitive(PrimitiveType.Cube, "Fill", FallbackVisuals.Opaque(color ?? new Color(0.3f, 1f, 0.3f)));
             fill.transform.SetParent(bar, false);
             fill.transform.localPosition = new Vector3(0f, 0f, -0.012f);
-            fill.transform.localScale = new Vector3(width, 0.05f, 0.02f);
+            fill.transform.localScale = new Vector3(width, 0.05f * thickness, 0.02f);
             return fill.transform;
         }
 
@@ -742,8 +740,9 @@ namespace SpellboundVR.Presentation
             go.transform.SetParent(transform, false);
             go.transform.localScale = Vector3.one * AvatarScale;
             go.transform.position = _arena.ToWorld(_arena.PlayerPosition(team, 1), PlatformHeight);
+            var hp = AttachHpBar(go.transform, 2.65f, AvatarBarWidth, new Color(0.81f, 0.37f, 0.28f), 1.6f);
             go.SetActive(false);
-            var avatar = new AvatarView { Team = team, Root = go.transform };
+            var avatar = new AvatarView { Team = team, Root = go.transform, HpFill = hp };
 
             // S08 쉴드 (구, 반경 1 프리팹 → 아바타 기준 1.3)
             avatar.Shield = CreateStatusFx("VFX_S08_Shield_Loop", avatar.Root);
@@ -755,13 +754,14 @@ namespace SpellboundVR.Presentation
                 avatar.Shield.SetActive(false);
             }
             avatar.Shield.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-            avatar.Shield.transform.localScale = Vector3.one * 1.3f;
+            avatar.Shield.transform.localScale = Vector3.one * 1.7f;
 
             // H04 반사 결계 (반경 1 · 높이 2 프리팹)
             avatar.Reflect = CreateStatusFx("VFX_H04_ReflectBarrier_Loop", avatar.Root);
-            if (avatar.Reflect != null) avatar.Reflect.transform.localScale = new Vector3(1.4f, 1.25f, 1.4f);
+            if (avatar.Reflect != null) avatar.Reflect.transform.localScale = new Vector3(1.85f, 1.5f, 1.85f);
             // S10 집중 (발밑)
             avatar.Focus = CreateStatusFx("VFX_S10_Focus_Loop", avatar.Root);
+            if (avatar.Focus != null) avatar.Focus.transform.localScale *= 1.4f;
             // S01 연막에 맞은 상대 — 머리 주변 검은 연기
             avatar.Blind = CreateStatusFx("VFX_S01_Smoke_Loop", avatar.Root);
             if (avatar.Blind != null) avatar.Blind.transform.localPosition = new Vector3(0f, 2.0f, 0f);
@@ -782,6 +782,7 @@ namespace SpellboundVR.Presentation
             DimBarrier(_selfShield);
             DimBarrier(_selfReflect);
             _selfFocus = CreateStatusFx("VFX_S10_Focus_Loop", transform);
+            if (_selfFocus != null) _selfFocus.transform.localScale *= 1.4f;
             if (_selfShield == null)
             {
                 _selfShieldRing = FallbackVisuals.Primitive(PrimitiveType.Cylinder, "SelfShieldRing",
@@ -843,25 +844,35 @@ namespace SpellboundVR.Presentation
                 {
                     int team = Mathf.Clamp(u.Team, 0, TeamUtil.TeamCount - 1);
                     var go = _unitPools[team, (int)kind].Get(target, _arena.FacingRotation((Team)team));
+                    go.transform.localScale = Vector3.one;
                     _modelRenderers.TryGetValue(go, out var renderers);
+                    Transform turretHead = kind == MinionKind.Turret ? go.transform.Find("ArcaneHead") : null;
+                    if (turretHead != null) turretHead.localRotation = Quaternion.identity;
                     view = new UnitView
                     {
                         Go = go, HpFill = go.transform.Find("HpBar/Fill"), Target = target, Animator = FindStateAnimator(go),
                         Kind = kind, Team = (Team)team, LastAttackCount = u.AttackCount, ModelRenderers = renderers,
+                        TurretHead = turretHead,
+                        Muzzle = turretHead != null ? turretHead.Find("ArcaneMuzzle")
+                            : kind == MinionKind.SummonHut ? go.transform.Find("SpawnPortal") : null,
                     };
                     _units.Add(u.Id, view);
                     isNew = true;
                     if (IsSummonKind(kind))
                     {
                         Vector3 ground = _arena.ToWorld(u.U, u.V, 0.05f);
-                        PlayUnitFx("VFX_Unit_Spawn", ground, Quaternion.identity, 2f);
+                        if (kind != MinionKind.Dragon) PlayUnitFx("VFX_Unit_Spawn", ground, Quaternion.identity, 2f);
                         PlaySpawnSound(kind, (Team)team, target);
                         if (kind == MinionKind.AxeOrc)
                         {
                             AxeOrcEntrance(ground);
                             view.PopStart = Time.time;
                         }
-                        else if (kind == MinionKind.Dragon) DragonWind(ground);
+                        else if (kind == MinionKind.Dragon)
+                        {
+                            DragonArrival(ground);
+                            view.RoarUntil = Time.time + 1.2f;
+                        }
                     }
                 }
                 view.SeenFrame = _frame;
@@ -902,16 +913,29 @@ namespace SpellboundVR.Presentation
                 if (view.Spin > 0f) rot = Quaternion.Euler(0f, view.Spin, 0f);
                 view.Go.transform.SetPositionAndRotation(next, rot);
                 if (view.PopStart >= 0f) PopIn(view);
+                if (view.TurretHead != null && state != UnitVisualState.Frozen)
+                {
+                    if (u.TargetId != 0 && TryGetTargetPosition(u.TargetId, out Vector3 threat))
+                    {
+                        Vector3 aim = threat - view.TurretHead.position;
+                        aim.y = 0f;
+                        if (aim.sqrMagnitude > 0.01f)
+                            view.TurretHead.rotation = Quaternion.Slerp(view.TurretHead.rotation, Quaternion.LookRotation(aim),
+                                                                       1f - Mathf.Exp(-18f * dt));
+                    }
+                }
 
                 SetFill(view.HpFill, u.MaxHp > 0 ? (float)u.Hp / u.MaxHp : 0f);
                 Billboard(view.HpFill);
 
                 if (view.Animator != null)
                 {
-                    if (view.LastState != u.State)
+                    int displayState = view.RoarUntil > Time.time && state != UnitVisualState.Frozen && state != UnitVisualState.Stunned
+                        ? DragonRoarState : u.State;
+                    if (view.LastState != displayState)
                     {
-                        view.LastState = u.State;
-                        view.Animator.SetInteger(AnimStateHash, u.State);
+                        view.LastState = displayState;
+                        view.Animator.SetInteger(AnimStateHash, displayState);
                     }
                     view.Animator.speed = state == UnitVisualState.Frozen ? 0f : (raged ? 1.4f : 1f);
                 }
@@ -922,7 +946,7 @@ namespace SpellboundVR.Presentation
                 {
                     view.LastTint = tint;
                     Color c = tint == 1 ? FrozenTint : (tint == 2 ? new Color(1f, 0.45f, 0.4f) : BaseTint(view.Team, kind));
-                    ApplyTint(view.ModelRenderers, c);
+                    ApplyTint(view.ModelRenderers, c, IsStructureKind(kind));
                 }
 
                 if (u.AttackCount != view.LastAttackCount)
@@ -1006,12 +1030,9 @@ namespace SpellboundVR.Presentation
             }
         }
 
-        /// <summary>S12: 드래곤이 내려앉으면 날갯짓 바람이 바닥을 휩쓴다 (EzTornado 바람을 납작하게, 효과 없음)</summary>
-        private void DragonWind(Vector3 ground)
+        private void DragonArrival(Vector3 ground)
         {
-            if (_vfx == null) return;
-            _vfx.PlayNamed("TornadoWithWindEfc", ground, Quaternion.identity, 1.8f, new Vector3(0.16f, 0.035f, 0.16f));
-            _vfx.PlayScaled("VFX_Unit_Death", ground + Vector3.up * 0.2f, Quaternion.identity, 1.5f, 2f); // 흙먼지
+            _vfx?.PlayScaled("VFX_Unit_Dragon_Impact", ground + Vector3.up * 0.35f, Quaternion.identity, 1.2f, 1f);
         }
 
         /// <summary>솟아나는 등장 — 0.35초 동안 0 → 살짝 넘쳤다가 1</summary>
@@ -1038,16 +1059,11 @@ namespace SpellboundVR.Presentation
                 if (d.T == null) { _debris.RemoveAt(i); continue; }
                 if (now >= d.End)
                 {
-                    if (d.Stuck) d.T.gameObject.SetActive(false); // 화살은 풀로
-                    else
-                    {
-                        Destroy(d.T.gameObject);
-                        if (d.Wave != null) Destroy(d.Wave);
-                    }
+                    Destroy(d.T.gameObject);
+                    if (d.Wave != null) Destroy(d.Wave);
                     _debris.RemoveAt(i);
                     continue;
                 }
-                if (d.Stuck) continue;
                 if (d.Wave != null)
                 {
                     float t = (now - d.Start) / (d.End - d.Start);
@@ -1079,7 +1095,9 @@ namespace SpellboundVR.Presentation
                     if (SoundManager.Play("SFX_S11OrcSpawn", v, at, 0.3f)) SoundManager.PlayLater(0.5f, "SFX_S11OrcRoar", v * 0.8f, at);
                     break;
                 case MinionKind.Dragon:
-                    SoundManager.StartKeyed("dragon" + (int)team, "SFX_S12DragonWingLoop", v * 0.7f, at, 3f);
+                    SoundManager.Play("SFX_S11OrcRoar", v, at, 0f, 0.62f);
+                    SoundManager.Play("SFX_S12DragonFireBreath", v * 0.28f, at, 0f, 0.73f);
+                    SoundManager.StartKeyed("dragon" + (int)team, "SFX_S12DragonWingLoop", v * 0.52f, at, 3f);
                     break;
                 case MinionKind.Turret:
                     SoundManager.Play("SFX_S13TurretDeploy", v, at, 0.3f);
@@ -1128,12 +1146,15 @@ namespace SpellboundVR.Presentation
                 case MinionKind.Turret:
                     if (hasTarget)
                     {
-                        Vector3 from = t.position + Vector3.up * (HpBarHeight(MinionKind.Turret) - 0.9f) * k;
-                        FireShot(_arrowShotPool, from, targetPos + Vector3.up * 0.6f, targetId, 1.2f, 18f);
+                        Vector3 to = targetPos + Vector3.up * 0.6f;
+                        Vector3 from = view.Muzzle != null ? view.Muzzle.position : t.position + Vector3.up * 2.65f * k;
+                        FireShot(_turretBoltPool, from, to, targetId, 0.12f, 22f);
                     }
                     break;
                 case MinionKind.SummonHut:
-                    PlayUnitFx("VFX_Unit_Spawn", t.position + t.forward * 1.8f * k, Quaternion.identity, 1.5f);
+                    Vector3 gate = view.Muzzle != null ? view.Muzzle.position : t.position + t.forward * 1.8f * k;
+                    gate.y = t.position.y + 0.05f;
+                    PlayUnitFx("VFX_Unit_Spawn", gate, Quaternion.identity, 1.5f);
                     break;
             }
         }
@@ -1169,20 +1190,22 @@ namespace SpellboundVR.Presentation
             for (int i = 0; i < s.ProjectileCount; i++)
             {
                 ref var p = ref s.Projectiles[i];
+                if (p.SpellId == SpellIds.S04_ArrowRain) continue; // Independent trajectories are driven by the cast telegraph.
                 Vector3 pos = _arena.ToWorld(p.U, p.V, p.Height);
                 var def = _session.Catalog.Get(p.SpellId);
                 bool summon = IsFlyingSummon(def);
+                if (summon && def.SummonKind == MinionKind.Dragon) continue;
                 if (!_projectiles.TryGetValue(p.Id, out var go))
                 {
                     go = GetProjectilePool(p.SpellId).Get(pos, Quaternion.identity);
-                    var trail = go.GetComponentInChildren<TrailRenderer>();
-                    if (trail != null) trail.Clear();
+                    go.GetComponentsInChildren(false, _projectileTrails);
+                    foreach (var trail in _projectileTrails) trail.Clear();
                     if (summon) go.transform.localScale = Vector3.one * ModelScale(def.SummonKind);
-                    else if (def != null && def.SpellId == SpellIds.S07_Gatling) go.transform.localScale = Vector3.one * gatlingShotScale;
-                    else if (def != null && def.FromOffMap && !Mathf.Approximately(def.OffMapVisualScale, 1f)) go.transform.localScale = Vector3.one * def.OffMapVisualScale;
+                    else if (p.SpellId == SpellIds.S07_Gatling) go.transform.localScale = Vector3.one * (gatlingShotScale * 1.25f * VFXPlayer.AllSkillFx);
+                    else if (def != null && def.FromOffMap)
+                        go.transform.localScale = Vector3.one * (def.OffMapVisualScale * VFXPlayer.PartScale(p.SpellId, VfxPart.Projectile));
                     _projectiles.Add(p.Id, go);
                 }
-                if (def != null && def.Behavior == SpellBehaviorType.ArrowVolley) _arrows[p.Id] = pos;
                 Vector3 next = Vector3.Lerp(go.transform.position, pos, 0.6f);
                 Vector3 dir = next - go.transform.position;
                 if (summon) dir.y = 0f; // 머리부터 떨어지지 않게 — 서서 날아온다
@@ -1208,18 +1231,7 @@ namespace SpellboundVR.Presentation
             {
                 int id = _removeBuffer[i];
                 var go = _projectiles[id];
-                if (go != null)
-                {
-                    // 화살은 도착한 자리 바닥에 꽂혀 잠시 남는다 (보간이 늦어 공중에서 사라져 보이지 않게)
-                    if (_arrows.TryGetValue(id, out Vector3 last))
-                    {
-                        last.y = _arena.GroundY + 0.25f;
-                        go.transform.position = last;
-                        _debris.Add(new Debris { T = go.transform, Stuck = true, Start = Time.time, End = Time.time + 1.2f });
-                    }
-                    else go.SetActive(false);
-                }
-                _arrows.Remove(id);
+                if (go != null) go.SetActive(false);
                 _projectiles.Remove(id);
             }
         }
@@ -1394,6 +1406,15 @@ namespace SpellboundVR.Presentation
                 a.Root.rotation = _arena.FacingRotation(a.Team);
                 bool dead = o.Alive == 0;
                 a.Root.localScale = dead ? new Vector3(AvatarScale, AvatarScale * 0.2f, AvatarScale) : Vector3.one * AvatarScale;
+                a.HpFill.parent.gameObject.SetActive(!dead);
+                if (!dead)
+                {
+                    Billboard(a.HpFill);
+                    float width = AvatarBarWidth * Mathf.Clamp01((float)o.Hp / Mathf.Max(1, o.MaxHp));
+                    var scale = a.HpFill.localScale;
+                    a.HpFill.localScale = new Vector3(width, scale.y, scale.z);
+                    a.HpFill.localPosition = new Vector3((width - AvatarBarWidth) * 0.5f, 0f, -0.012f);
+                }
                 SetActive(a.Shield, o.Shield > 0 && !dead);
                 SetActive(a.Reflect, (o.Flags & PlayerFlags.Reflect) != 0 && !dead);
                 SetActive(a.Focus, (o.Flags & PlayerFlags.Focus) != 0 && !dead);
@@ -1417,7 +1438,7 @@ namespace SpellboundVR.Presentation
                 {
                     float radius = Mathf.Clamp((topY - feet.y) * 0.5f, 0.45f, 0.9f);
                     _selfShield.transform.SetPositionAndRotation(new Vector3(feet.x, topY - radius, feet.z), Quaternion.identity);
-                    _selfShield.transform.localScale = Vector3.one * radius;
+                    _selfShield.transform.localScale = new Vector3(radius * 1.3f, radius, radius * 1.3f);
                 }
             }
             else if (_selfShieldRing != null)
@@ -1432,7 +1453,7 @@ namespace SpellboundVR.Presentation
                 {
                     _selfReflect.transform.SetPositionAndRotation(feet, _arena.FacingRotation(local));
                     float h = Mathf.Max(0.4f, topY - feet.y) * 0.5f; // 프리즘 높이 2m 기준
-                    _selfReflect.transform.localScale = new Vector3(0.9f, h, 0.9f);
+                    _selfReflect.transform.localScale = new Vector3(1.2f, h, 1.2f);
                 }
             }
             if (_selfFocus != null)

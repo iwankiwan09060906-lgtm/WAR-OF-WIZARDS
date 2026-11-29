@@ -22,14 +22,13 @@ namespace SpellboundVR.Network
             ref SlotRuntime slot = ref caster.Slots[request.SlotIndex];
             if (slot.SpellId <= 0 || slot.SpellId != request.SpellId) return CastRejectReason.SpellMismatch;
 
-            switch (slot.State)
-            {
-                case SlotState.Cooldown: return CastRejectReason.OnCooldown;
-                case SlotState.Exhausted: return CastRejectReason.Exhausted;
-                case SlotState.Disabled: return CastRejectReason.Disabled;
-            }
-
             if (!catalog.TryGet(request.SpellId, out definition)) return CastRejectReason.NotImplemented;
+            switch (HandRotationService.GetState(caster, request.SlotIndex))
+            {
+                case SlotState.Disabled: return CastRejectReason.Disabled;
+                case SlotState.Queued: return CastRejectReason.CardQueued;
+                case SlotState.InsufficientMana: return CastRejectReason.InsufficientMana;
+            }
             if (!executors.Has(request.SpellId)) return CastRejectReason.NotImplemented;
 
             if ((int)request.TargetColumn > 4) return CastRejectReason.InvalidTarget; // 다인전은 상대 고르기로 0 ~ 4 — 지금 인원에 맞는지는 MatchSimulation 이 본다

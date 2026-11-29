@@ -271,16 +271,17 @@ internal static class Ffa
         var sink = new RejectSink();
         sim.SetEventSink(sink);
         var home = sim.GetPlayer(Team.Home);
+        sim.DebugFillMana(Team.Home);
         for (int s = 0; s < home.Slots.Length; s++)
         {
+            if (HandRotationService.GetState(home, s) != SlotState.Ready) continue;
             var def = catalog.Get(home.Slots[s].SpellId);
             if (def == null || def.Targeting == SpellTargeting.Self || def.Targeting == SpellTargeting.Tower || def.Targeting == SpellTargeting.Global) continue;
-            sim.DebugResetCooldowns(Team.Home);
             sim.SubmitCast(Team.Home, new SpellCastRequest { SpellId = def.SpellId, SlotIndex = s, TargetColumn = Column.Left, TargetDepth = 0.5f });
             sim.Tick(rules.LocalTickInterval);
-            Check(sink.Last == CastRejectReason.LaneClosed, $"닫힌 레인 시전 거절: {sink.Last}");
             break;
         }
+        Check(sink.Last == CastRejectReason.LaneClosed, $"닫힌 레인 시전 거절: {sink.Last}");
         sim.SetEventSink(null);
 
         sim.DebugSetHp(Team.Home, 0f);

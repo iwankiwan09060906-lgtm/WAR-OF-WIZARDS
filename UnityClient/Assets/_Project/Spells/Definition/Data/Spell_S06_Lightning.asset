@@ -22,18 +22,18 @@ MonoBehaviour:
   Behavior: 9
   FocusCategory: 0
   Dodgeable: 1
-  BaseDamage: 75
+  BaseDamage: 68
   Radius: 2
   MaxDepth: 1
   ProjectileSpeed: 20
   ShotCount: 3
-  ShotInterval: 0.55
+  ShotInterval: 0.62
   ArcHeight: 0
-  TelegraphDelay: 1
+  TelegraphDelay: 0.85
   TickInterval: 0.5
   TickDamageRamp: 0
   MaxTickDamage: 0
-  FieldHalfDepth: 4.5
+  FieldHalfDepth: 4
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: 

@@ -182,6 +182,18 @@ namespace SpellboundVR.Spells
             OffMapVisualScale = visualScale;
         }
 
+        public int ManaCost => ManaCostFor(SpellId);
+
+        public static int ManaCostFor(int spellId) => spellId switch
+        {
+            SpellIds.S01_Smoke or SpellIds.S10_Focus => 2,
+            SpellIds.S02_PoisonField or SpellIds.S08_Shield or SpellIds.S09_TowerBuff => 3,
+            SpellIds.S05_Tornado or SpellIds.S06_Lightning or SpellIds.S13_Turret => 5,
+            SpellIds.H02_Laser or SpellIds.H06_SummonTower => 7,
+            >= 101 => 6,
+            _ => 4,
+        };
+
         /// <summary>§6.3 조준 생략 — 주먹을 쥐는 순간 즉시 시전</summary>
         public bool RequiresAim =>
             Targeting != SpellTargeting.Self &&
@@ -251,12 +263,12 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Projectile;
             d.Behavior = SpellBehaviorType.BlindShot;
             d.Dodgeable = true;
-            d.BaseDamage = 40f;
+            d.BaseDamage = 32f;
             d.ProjectileSpeed = 14f;
             d.ArcHeight = 1.5f;
             d.StatusEffectId = "S01_Blind";
-            d.EffectDuration = 5f;
-            d.SetOffMap(OffMapOrigin.Flank, 24f, 9f, 2f, 5f); // 맵 밖에서 날아드는 연막탄 (예전 크기의 5배) — 예전처럼 피할 시간이 있다
+            d.EffectDuration = 3.5f;
+            d.SetOffMap(OffMapOrigin.Flank, 24f, 9f, 1.65f, 5f); // 맵 밖에서 날아드는 연막탄 (예전 크기의 5배) — 예전처럼 피할 시간이 있다
             return d;
         }
 
@@ -267,17 +279,17 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Area;
             d.Behavior = SpellBehaviorType.PoisonField;
             d.Dodgeable = false;
-            d.BaseDamage = 12f;          // 첫 틱
+            d.BaseDamage = 10f;
             d.ProjectileSpeed = 20f;     // 독병 비행
             d.ArcHeight = 3.5f;
             d.TickInterval = 0.5f;
-            d.TickDamageRamp = 2f;       // 머무를수록 +2
-            d.MaxTickDamage = 30f;       // 틱 상한 → 5초 최대 210
-            d.EffectDuration = 5f;
-            d.FieldHalfDepth = 6f;       // 깊이 12m × 3열 전체 (독병 크기는 그대로, 장판 범위만 넓게)
+            d.TickDamageRamp = 1.5f;
+            d.MaxTickDamage = 24f;
+            d.EffectDuration = 5.5f;
+            d.FieldHalfDepth = 5f;
             d.Radius = 2.5f;
             d.MaxDepth = 1f;
-            d.SetOffMap(OffMapOrigin.Flank, 26f, 11f, 1.3f); // 맵 옆에서 독병이 날아든다
+            d.SetOffMap(OffMapOrigin.Flank, 26f, 11f, 1.25f); // 맵 옆에서 독병이 날아든다
             return d;
         }
 
@@ -288,30 +300,30 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Area;
             d.Behavior = SpellBehaviorType.FireballLob;
             d.Dodgeable = false;
-            d.BaseDamage = 160f;
-            d.Radius = 2.6f;
+            d.BaseDamage = 190f;
+            d.Radius = 2.35f;
             d.MaxDepth = 1f;
             d.ProjectileSpeed = 26f;
-            d.SetOffMap(OffMapOrigin.Sky, 4f, 30f, 3.5f, 12.5f); // 큰 불덩이(예전 5배)가 하늘에서 거의 수직으로 천천히 내려온다 (불길은 ArenaStateView 가 1/4로)
+            d.ArcHeight = 12f;
+            d.SetOffMap(OffMapOrigin.Sky, 16f, 48f, 1.85f, 9f);
             return d;
         }
 
         public static SpellDefinition CreateArrowRainDefault()
         {
-            var d = Create(SpellIds.S04_ArrowRain, "Arrow Rain", "ArrowRain", new Color(0.85f, 0.75f, 0.5f));
+            var d = Create(SpellIds.S04_ArrowRain, "Arrow Rain", "ArrowRain", new Color(0.33f, 1f, 0.71f));
             d.Targeting = SpellTargeting.Area;
             d.Executor = SpellExecutorType.Area;
             d.Behavior = SpellBehaviorType.ArrowVolley;
             d.Dodgeable = false;
-            d.BaseDamage = 32f;          // 화살 1발
-            d.ShotCount = 10;
-            d.ShotInterval = 0.05f;
+            d.BaseDamage = 27f;
+            d.ShotCount = 12;
+            d.ShotInterval = 0.28f;
             d.ProjectileSpeed = 22f;
-            d.ArcHeight = 7f;
-            d.Radius = 1.2f;             // 화살 1발 착탄 반경
-            d.FieldHalfDepth = 3f;       // 낙하 범위: 레인 폭 × 깊이 ±3m
+            d.ArcHeight = 2f;
+            d.Radius = 1.45f;
             d.MaxDepth = 1f;
-            d.SetOffMap(OffMapOrigin.Flank, 20f, 12f, 1f); // 맵 밖 양쪽에서 번갈아 쏟아진다
+            d.SetOffMap(OffMapOrigin.Sky, 5f, 28f, 0.85f);
             return d;
         }
 
@@ -322,12 +334,12 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Beam;
             d.Behavior = SpellBehaviorType.TornadoLane;
             d.Dodgeable = false;
-            d.BaseDamage = 15f;          // 붙잡혀 밀려가는 동안 TickInterval 마다
-            d.EffectDuration = 3.5f;     // 레인을 따라 나아가는 시간
+            d.BaseDamage = 13f;
+            d.EffectDuration = 3.15f;
             d.LaneStartDepth = 0.04f;    // 시전자 바로 앞에서 출발
             d.LaneEndDepth = 0.85f;      // 상대 진영 앞까지
             d.Radius = 1.6f;             // 회오리 반경 (깊이 방향 판정)
-            d.EffectRatio = 0.8f;        // 붙잡힌 동안 · 풀려난 뒤 정신 못 차리는 시간 (초)
+            d.EffectRatio = 0.6f;
             return d;
         }
 
@@ -338,12 +350,12 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Area;
             d.Behavior = SpellBehaviorType.LightningStrikes;
             d.Dodgeable = true;          // 플레이어는 낙뢰 순간 위치로 판정
-            d.BaseDamage = 75f;          // 1회
+            d.BaseDamage = 68f;
             d.ShotCount = 3;
-            d.ShotInterval = 0.55f;
-            d.TelegraphDelay = 1f;       // 먹구름이 사방에서 날아와 자리 잡는 시간
+            d.ShotInterval = 0.62f;
+            d.TelegraphDelay = 0.85f;
             d.Radius = 2f;               // 조준 링 표시
-            d.FieldHalfDepth = 4.5f;     // 범위: 레인 폭 × 깊이 ±4.5m (세로로 긴 직사각형)
+            d.FieldHalfDepth = 4f;
             d.MaxDepth = 1f;
             return d;
         }
@@ -355,10 +367,10 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Projectile;
             d.Behavior = SpellBehaviorType.MultiShotFrontFirst;
             d.Dodgeable = true;
-            d.BaseDamage = 4.25f;        // 60발 × 4.25 = 255 (예전 한 발을 4발로 나눔)
-            d.ProjectileSpeed = 24f;
-            d.ShotCount = 60;
-            d.ShotInterval = 0.034f;     // 약 2초
+            d.BaseDamage = 4.5f;
+            d.ProjectileSpeed = 27f;
+            d.ShotCount = 48;
+            d.ShotInterval = 0.034f;
             d.Radius = 0.4f;
             return d;
         }
@@ -371,10 +383,10 @@ namespace SpellboundVR.Spells
             d.Behavior = SpellBehaviorType.ShieldRegen;
             d.FocusCategory = SpellFocusCategory.Defense;
             d.StatusEffectId = "S08_Shield";
-            d.EffectDuration = 8f;
-            d.ShieldAmount = 180f;
-            d.RegenDelay = 3f;
-            d.RegenPerSecond = 12f;
+            d.EffectDuration = 7f;
+            d.ShieldAmount = 155f;
+            d.RegenDelay = 2.5f;
+            d.RegenPerSecond = 10f;
             return d;
         }
 
@@ -386,9 +398,9 @@ namespace SpellboundVR.Spells
             d.Behavior = SpellBehaviorType.TowerBuff;
             d.FocusCategory = SpellFocusCategory.Defense;
             d.StatusEffectId = "S09_TowerBuff";
-            d.EffectDuration = 10f;
-            d.AttackMultiplier = 1.6f;
-            d.IncomingDamageMultiplier = 0.5f;
+            d.EffectDuration = 8f;
+            d.AttackMultiplier = 1.4f;
+            d.IncomingDamageMultiplier = 0.65f;
             return d;
         }
 
@@ -400,7 +412,7 @@ namespace SpellboundVR.Spells
             d.Behavior = SpellBehaviorType.Focus;
             d.FocusCategory = SpellFocusCategory.Defense;
             d.StatusEffectId = "S10_Focus";
-            d.EffectRatio = 1.5f;        // 다음 스킬 ×1.5
+            d.EffectRatio = 1.35f;
             return d;
         }
 
@@ -429,7 +441,7 @@ namespace SpellboundVR.Spells
             d.Behavior = SpellBehaviorType.SummonUnit;
             d.FocusCategory = SpellFocusCategory.Summon;
             d.SummonKind = MinionKind.Dragon;
-            d.SetOffMap(OffMapOrigin.Flank, 26f, 12f, 1.5f); // 맵 옆에서 날아 들어온다
+            d.SetOffMap(OffMapOrigin.Flank, 26f, 12f, 1.25f); // 맵 옆에서 날아 들어온다
             d.OffMapArrivalHeight = 5f;  // ArenaStateView.dragonFlightHeight
             return d;
         }
@@ -454,23 +466,23 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Global;
             d.Behavior = SpellBehaviorType.FreezeAll;
             d.FocusCategory = SpellFocusCategory.Defense;
-            d.BaseDamage = 150f;
-            d.EffectDuration = 10f;
+            d.BaseDamage = 110f;
+            d.EffectDuration = 6f;
             return d;
         }
 
         public static SpellDefinition CreateLaserDefault()
         {
-            var d = Create(SpellIds.H02_Laser, "Laser Beam", "Laser", new Color(0.55f, 0.9f, 1f));
+            var d = Create(SpellIds.H02_Laser, "Laser Beam", "Laser", new Color(0.70f, 0.40f, 1f));
             d.Targeting = SpellTargeting.Beam;
             d.Executor = SpellExecutorType.Beam;
             d.Behavior = SpellBehaviorType.LaserBeam;
             d.Dodgeable = true;
-            d.BaseDamage = 40f;          // 0.2초마다 × 20틱 = 800
+            d.BaseDamage = 30f;
             d.TickInterval = 0.2f;
-            d.EffectDuration = 4f;       // 빔 유지 시간
-            d.TelegraphDelay = 0.5f;     // §11.2 예고선
-            d.Radius = 1.2f;             // 빔 반폭
+            d.EffectDuration = 3.2f;
+            d.TelegraphDelay = 0.7f;
+            d.Radius = 2.1f;
             return d;
         }
 
@@ -481,9 +493,9 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Beam;
             d.Behavior = SpellBehaviorType.DrainLife;
             d.Dodgeable = false;         // 조준한 레인에 서 있으면 명중 (쉴드 · 반사 결계로만 막힘)
-            d.BaseDamage = 320f;         // 플레이어 · 레인 유닛 1기당
-            d.EffectDuration = 1f;       // 흡혈 선이 1초 뒤 사라지며 회복
-            d.EffectRatio = 2f;          // 플레이어 실제 피해 × 2 회복 (레인 유닛 · 설치물은 그 절반 비율)
+            d.BaseDamage = 190f;
+            d.EffectDuration = 1.2f;
+            d.EffectRatio = 1.25f;
             return d;
         }
 
@@ -495,9 +507,9 @@ namespace SpellboundVR.Spells
             d.Behavior = SpellBehaviorType.ReflectBarrier;
             d.FocusCategory = SpellFocusCategory.Defense;
             d.StatusEffectId = "H04_Reflect";
-            d.EffectDuration = 10f;
-            d.EffectRatio = 1f;          // 피해의 100% 반사
-            d.ProjectileSpeed = 30f;
+            d.EffectDuration = 5.5f;
+            d.EffectRatio = 1f;
+            d.ProjectileSpeed = 27f;
             return d;
         }
 
@@ -510,11 +522,11 @@ namespace SpellboundVR.Spells
             d.FocusCategory = SpellFocusCategory.Defense;
             d.MaxDepth = 1f;
             d.FieldHalfDepth = 4f;       // 띠 반폭 기본값 — 실제로는 아레나의 (타워 깊이 − 넥서스 깊이) / 2 를 쓴다
-            d.EffectDuration = 10f;
-            d.AttackMultiplier = 2f;
-            d.AttackSpeedMultiplier = 1.7f;
-            d.MoveSpeedMultiplier = 1.5f;
-            d.IncomingDamageMultiplier = 0.5f;
+            d.EffectDuration = 7.5f;
+            d.AttackMultiplier = 1.45f;
+            d.AttackSpeedMultiplier = 1.3f;
+            d.MoveSpeedMultiplier = 1.25f;
+            d.IncomingDamageMultiplier = 0.75f;
             return d;
         }
 

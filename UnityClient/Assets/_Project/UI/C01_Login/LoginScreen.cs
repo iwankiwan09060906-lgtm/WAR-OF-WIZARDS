@@ -17,12 +17,11 @@ namespace SpellboundVR.UI
     public sealed class LoginScreen : MetaScreen
     {
         private static readonly Regex NickRule = new Regex("^[A-Za-z0-9가-힣_]{2,12}$");
-        private static readonly string[] StrengthLabels = { "", "약함", "보통", "강함", "매우 강함" };
-        private static readonly Color[] StrengthColors = { UiTheme.Text3, UiTheme.Enemy, UiTheme.Orange, UiTheme.Cyan, UiTheme.Hex(0x22c55e) };
 
         private readonly bool _signup;
         private bool? _serverOk;
         private bool _editServer;
+        private bool _emailMode;   // 기본은 '바로 시작하기' 하나, 이메일 로그인은 눌렀을 때만 펼친다
         private Text _error;
 
         // Google 기기 로그인
@@ -47,6 +46,7 @@ namespace SpellboundVR.UI
         protected override void OnOpen()
         {
             _serverOk = null;
+            _emailMode = false;
             CheckServer();
         }
 
@@ -111,16 +111,17 @@ namespace SpellboundVR.UI
 
         protected override void Build(RectTransform body)
         {
-            var center = UiKit.Stretch(UiKit.VBox(body, 0, 0, TextAnchor.MiddleCenter, "Auth"));
-            var lg = center.GetComponent<VerticalLayoutGroup>();
+            var center = UiKit.Stretch(UiKit.HBox(body, 70, 0, TextAnchor.MiddleCenter, "Auth"));
+            var lg = center.GetComponent<HorizontalLayoutGroup>();
             lg.childForceExpandWidth = false;
             lg.childForceExpandHeight = false;
-            var card = UiKit.Card(center, 44, _signup ? 10 : 12, "Card", new Color(8 / 255f, 6 / 255f, 24 / 255f, 0.86f),
+            BuildLogo(center);
+            var card = UiKit.Card(center, 44, _signup ? 10 : 12, "Card", UiTheme.Panel,
                                   UiTheme.Alpha(_signup ? UiTheme.Cyan : UiTheme.Purple, 0.32f));
             card.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(56, 56, _signup ? 34 : 40, _signup ? 30 : 34);
             UiKit.Size(card, 700, -1);
 
-            BuildLogo(card);
+            UiKit.Heading(card, _signup ? "계정 만들기" : _emailMode ? "이메일 로그인" : "환영합니다");
             if (_googleMode) BuildGoogle(card);
             else if (_signup) BuildSignup(card);
             else BuildLogin(card);
@@ -131,35 +132,52 @@ namespace SpellboundVR.UI
 
         private void BuildLogo(Transform card)
         {
-            var logo = UiKit.VBox(card, 6, 0, TextAnchor.MiddleCenter, "Logo");
-            UiKit.Kicker(logo, _signup ? "Join the Realm" : "VR Magic Battle", _signup ? UiTheme.PurpleLight : UiTheme.Cyan, TextAnchor.MiddleCenter, 15);
-            var title = UiKit.Display(logo, _signup ? "마법사 등록" : "War of Wizards", _signup ? 50 : 56, null, TextAnchor.MiddleCenter, true);
-            if (_signup) UiGradient.Apply(title, UiTheme.Hex(0xa5f3fc), UiTheme.Cyan, UiTheme.Purple);
-            else UiGradient.Apply(title, UiTheme.PurplePale, UiTheme.Purple, UiTheme.Cyan);
-            UiKit.Divider(logo, 200);
-            UiKit.Label(logo, _signup ? "새 계정을 생성하고 전장에 참여하세요" : "마법사 계정으로 로그인", UiTheme.FontSmall, UiTheme.PurpleLight, false, TextAnchor.MiddleCenter);
+            var logo = UiKit.VBox(card, 14, 8, TextAnchor.MiddleLeft, "Logo");
+            UiKit.Size(logo, 460);
+            UiKit.Display(logo, "Draw Your\nSpell", 70, UiTheme.Text, TextAnchor.MiddleLeft);
+            var line = UiKit.Panel(logo, UiTheme.PlayHi);
+            UiKit.Size(line, 82, 2);
+            UiKit.Label(logo, "손으로 룬을 그려\n마법을 쏘는 마법사 대전", UiTheme.FontBody, UiTheme.Text2);
         }
 
         // ── 로그인 ─────────────────────────────────────────────
 
         private void BuildLogin(Transform card)
         {
+            if (_emailMode) { BuildEmailLogin(card); return; }
+
+            UiKit.Label(card, "처음이라면 아래 버튼 하나면 됩니다. 가입 없이 게스트로 바로 플레이해요.", UiTheme.FontSmall - 1, UiTheme.Text2);
+            _error = UiKit.Label(card, "", UiTheme.FontSmall - 1, UiTheme.Enemy, false, TextAnchor.MiddleLeft, "Error");
+            Button quick = null;
+            quick = UiKit.Button(card, "바로 시작하기", BtnStyle.Play, () =>
+            {
+                Err("");
+                var done = UiKit.Busy(quick, "입장 중…");
+                AuthService.LoginAsGuest("Guest" + Random.Range(100, 1000), _ => Enter(done), er => { done(); Err(er); });
+            }, -1, 84, UiTheme.FontTitle);
+
+            Or(card);
+
+            // Google 계정으로 계속하기 (옅은 판 + 보라 테두리 + 컬러 G)
+            var gb = UiKit.Button(card, "", BtnStyle.Ghost, StartGoogle, -1, 60);
+            gb.GetComponent<Image>().sprite = UiTheme.Cut(new Color(1f, 1f, 1f, 0.03f), UiTheme.Alpha(UiTheme.Purple, 0.3f), 0, 2);
+            UiKit.Clear(gb.transform);
+            var gRow = UiKit.Stretch(UiKit.HBox(gb.transform, 14, 0, TextAnchor.MiddleCenter, "Row"));
+            gRow.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            UiKit.Label(gRow, "<color=#4285F4>G</color><color=#EA4335>o</color><color=#FBBC05>o</color><color=#4285F4>g</color><color=#34A853>l</color><color=#EA4335>e</color>",
+                        UiTheme.FontTitle - 2, Color.white, true).horizontalOverflow = HorizontalWrapMode.Overflow;
+            UiKit.Label(gRow, "계정으로 계속하기", UiTheme.FontBody, UiTheme.Text, true).horizontalOverflow = HorizontalWrapMode.Overflow;
+
+            UiKit.Button(card, "이메일로 로그인", BtnStyle.Ghost, () => { _emailMode = true; Redraw(); }, -1, 60);
+            Switcher(card, "계정이 없으신가요?", "회원가입", UiTheme.CyanLight, MetaScreenId.Signup);
+        }
+
+        private void BuildEmailLogin(Transform card)
+        {
             var email = UiKit.Field(card, "이메일", "wizard@example.com", false, 80);
             email.contentType = InputField.ContentType.EmailAddress;
             var pw = UiKit.Field(card, "비밀번호", "6자 이상", true, 64);
             Peek(pw);
-
-            var forgotRow = UiKit.HBox(card, 0, 0, TextAnchor.MiddleRight, "Forgot");
-            forgotRow.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            UiKit.Spacer(forgotRow);
-            Button forgot = null;
-            forgot = SmallLink(forgotRow, "비밀번호를 잊으셨나요?", UiTheme.PurpleLight, () =>
-            {
-                string e = email.text.Trim();
-                if (!e.Contains("@")) { Err("재설정할 계정의 이메일을 먼저 입력해주세요."); return; }
-                var done = UiKit.Busy(forgot, "요청 중…");
-                AuthService.RequestPasswordReset(e, msg => { done(); Err(""); MetaUiRoot.Toast(msg, Tone.Cyan); }, er => { done(); Err(er); });
-            });
 
             _error = UiKit.Label(card, "", UiTheme.FontSmall - 1, UiTheme.Enemy, false, TextAnchor.MiddleLeft, "Error");
             Button submit = null;
@@ -172,47 +190,25 @@ namespace SpellboundVR.UI
                 var done = UiKit.Busy(submit, "주문 시전 중…");
                 AuthService.Login(e, p, _ => Enter(done), er => { done(); Err(er); });
             }, -1, 70, UiTheme.FontTitle - 2);
-            UiKit.Halo(submit.transform, UiTheme.Purple);
 
-            Or(card);
-
-            // Google 계정으로 계속하기 (프로토타입 버튼 모양: 옅은 판 + 보라 테두리 + 컬러 G)
-            var gb = UiKit.Button(card, "", BtnStyle.Ghost, StartGoogle, -1, 60);
-            gb.GetComponent<Image>().sprite = UiTheme.Cut(new Color(1f, 1f, 1f, 0.03f), UiTheme.Alpha(UiTheme.Purple, 0.3f), 0, 2);
-            UiKit.Clear(gb.transform);
-            var gRow = UiKit.Stretch(UiKit.HBox(gb.transform, 14, 0, TextAnchor.MiddleCenter, "Row"));
-            gRow.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            UiKit.Label(gRow, "<color=#4285F4>G</color><color=#EA4335>o</color><color=#FBBC05>o</color><color=#4285F4>g</color><color=#34A853>l</color><color=#EA4335>e</color>",
-                        UiTheme.FontTitle - 2, Color.white, true).horizontalOverflow = HorizontalWrapMode.Overflow;
-            UiKit.Label(gRow, "계정으로 계속하기", UiTheme.FontBody, UiTheme.Hex(0xddd6fe), true).horizontalOverflow = HorizontalWrapMode.Overflow;
-
-            // 게스트 입장 (이름을 비우면 자동 이름)
-            var g = UiKit.HBox(card, 10, 0, TextAnchor.MiddleLeft, "Guest");
-            var gnick = UiKit.Input(g, "게스트 이름 (비우면 자동)", false, 12);
-            UiKit.Size(gnick, -1, -1, 1);
-            Button guest = null;
-            guest = UiKit.Button(g, "게스트로 계속하기", BtnStyle.Info, () =>
-            {
-                string n = gnick.text.Trim();
-                if (n.Length == 0) n = "Guest" + Random.Range(100, 1000); // VR에서 바로 들어갈 수 있게
-                if (!NickRule.IsMatch(n)) { Err("이름은 2~12자, 한글·영문·숫자·_ 만 쓸 수 있습니다."); return; }
-                var done = UiKit.Busy(guest, "입장 중…");
-                AuthService.LoginAsGuest(n, _ => Enter(done), er => { done(); Err(er); });
-            }, 250, UiTheme.InputHeight);
-
-            var extra = UiKit.HBox(card, 10, 0, TextAnchor.MiddleCenter, "Extra");
-            extra.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+            var links = UiKit.HBox(card, 0, 0, TextAnchor.MiddleCenter, "Links");
+            links.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            SmallLink(links, "← 다른 방법", UiTheme.PurpleLight, () => { _emailMode = false; Redraw(); });
+            UiKit.Spacer(links);
             Button demo = null;
-            demo = UiKit.Button(extra, "데모 계정으로 시작", BtnStyle.Ghost, () =>
+            demo = SmallLink(links, "데모 계정", UiTheme.Text3, () =>
             {
                 var done = UiKit.Busy(demo, "입장 중…");
                 AuthService.Login("demo@wow.dev", "demo1234", _ => Enter(done), er => { done(); Err(er); });
-            }, -1, 54, UiTheme.FontSmall);
-            UiKit.Size(demo, -1, -1, 1);
-            var offline = UiKit.Button(extra, "서버 없이 시작 (봇 연습)", BtnStyle.Ghost, () => MetaFlow.Instance?.StartOffline(), -1, 54, UiTheme.FontSmall);
-            UiKit.Size(offline, -1, -1, 1);
-
-            Switcher(card, "계정이 없으신가요?", "회원가입", UiTheme.CyanLight, MetaScreenId.Signup);
+            });
+            Button forgot = null;
+            forgot = SmallLink(links, "비밀번호 찾기", UiTheme.Text3, () =>
+            {
+                string e = email.text.Trim();
+                if (!e.Contains("@")) { Err("재설정할 계정의 이메일을 먼저 입력해주세요."); return; }
+                var done = UiKit.Busy(forgot, "요청 중…");
+                AuthService.RequestPasswordReset(e, msg => { done(); Err(""); MetaUiRoot.Toast(msg, Tone.Cyan); }, er => { done(); Err(er); });
+            });
         }
 
         // ── Google 기기 로그인 (Device Flow) ───────────────────
@@ -365,17 +361,8 @@ namespace SpellboundVR.UI
             var email = UiKit.Field(card, "이메일", "wizard@example.com", false, 80);
             email.contentType = InputField.ContentType.EmailAddress;
 
-            // 비밀번호 · 확인을 한 줄에 (프로토타입 2열)
-            var pwRow = UiKit.HBox(card, 14, 0, TextAnchor.UpperLeft, "Passwords");
-            pwRow.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-            var pw = UiKit.Field(pwRow, "비밀번호", "6자 이상", true, 64);
-            UiKit.Size(pw.transform.parent, -1, -1, 1);
+            var pw = UiKit.Field(card, "비밀번호", "6자 이상 · '보기'로 확인", true, 64);
             Peek(pw);
-            var pw2 = UiKit.Field(pwRow, "비밀번호 확인", "한 번 더", true, 64);
-            UiKit.Size(pw2.transform.parent, -1, -1, 1);
-            var strength = StrengthBar(card);
-            pw.onValueChanged.AddListener(v => strength(v));
-            strength("");
 
             var tRow = UiKit.HBox(card, 12, 0, TextAnchor.MiddleLeft, "Terms");
             var terms = UiKit.Switch(tRow, false, null, UiTheme.Cyan);
@@ -384,50 +371,20 @@ namespace SpellboundVR.UI
 
             _error = UiKit.Label(card, "", UiTheme.FontSmall - 1, UiTheme.Enemy, false, TextAnchor.MiddleLeft, "Error");
             Button submit = null;
-            submit = UiKit.Button(card, "마법사 등록하기", BtnStyle.Info, () =>
+            submit = UiKit.Button(card, "가입하고 시작하기", BtnStyle.Play, () =>
             {
                 Err("");
                 string n = nick.text.Trim(), e = email.text.Trim(), p = pw.text;
                 if (!NickRule.IsMatch(n)) { Err("닉네임은 2~12자, 한글·영문·숫자·_ 만 사용할 수 있습니다."); return; }
                 if (!e.Contains("@")) { Err("올바른 이메일 주소를 입력해주세요."); return; }
                 if (p.Length < 6) { Err("비밀번호는 6자 이상이어야 합니다."); return; }
-                if (p != pw2.text) { Err("비밀번호가 일치하지 않습니다."); return; }
                 if (!terms.isOn) { Err("필수 약관에 동의해주세요."); return; }
                 var done = UiKit.Busy(submit, "계정 생성 중…");
                 AuthService.Register(e, p, n, user => { MetaUiRoot.Toast($"{user.nickname} 마법사님, 환영합니다!", Tone.Play); Enter(done); }, er => { done(); Err(er); });
             }, -1, 70, UiTheme.FontTitle - 2);
-            UiKit.Halo(submit.transform, UiTheme.Cyan);
+
 
             Switcher(card, "이미 계정이 있으신가요?", "로그인", UiTheme.PurpleLight, MetaScreenId.Login);
-        }
-
-        /// <summary>프로토타입 StrengthBar — 8자 이상 · 대문자 · 숫자 · 특수문자 하나마다 한 칸</summary>
-        private static System.Action<string> StrengthBar(Transform card)
-        {
-            var box = UiKit.VBox(card, 4, 0, TextAnchor.UpperLeft, "Strength");
-            var bars = UiKit.HBox(box, 6, 0, TextAnchor.MiddleLeft, "Bars");
-            bars.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-            var cells = new Image[4];
-            for (int i = 0; i < 4; i++)
-            {
-                cells[i] = UiKit.Panel(bars, UiTheme.Alpha(UiTheme.Purple, 0.15f));
-                UiKit.Size(cells[i], -1, 6, 1);
-            }
-            var label = UiKit.Label(box, "", UiTheme.FontSmall - 4, UiTheme.Text3, true);
-            return pw =>
-            {
-                int s = 0;
-                if (!string.IsNullOrEmpty(pw))
-                {
-                    if (pw.Length >= 8) s++;
-                    if (Regex.IsMatch(pw, "[A-Z]")) s++;
-                    if (Regex.IsMatch(pw, "[0-9]")) s++;
-                    if (Regex.IsMatch(pw, "[^A-Za-z0-9]")) s++;
-                }
-                for (int i = 0; i < 4; i++) cells[i].color = i < s ? StrengthColors[s] : UiTheme.Alpha(UiTheme.Purple, 0.15f);
-                label.color = StrengthColors[s];
-                label.text = string.IsNullOrEmpty(pw) ? "8자 이상 · 대문자 · 숫자 · 특수문자를 섞으면 강해집니다" : "비밀번호 강도: " + StrengthLabels[s];
-            };
         }
 
         // ── 서버 상태 · 주소 (Quest에서는 서버 PC의 IP로 바꿔야 한다) ──
@@ -435,15 +392,19 @@ namespace SpellboundVR.UI
         private void BuildServer(Transform card)
         {
             var status = UiKit.HBox(card, 10, 0, TextAnchor.MiddleCenter, "Server");
+            status.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
             UiKit.Dot(status, _serverOk == null ? UiTheme.Amber : _serverOk.Value ? UiTheme.Green : UiTheme.Enemy, 10);
-            UiKit.Label(status, (_serverOk == null ? "서버 확인 중… " : _serverOk.Value ? "게임 서버 연결됨 · " : "서버 꺼짐 · ") + BackendClient.Instance.ServerUrl,
+            UiKit.Label(status, _serverOk == null ? "서버 확인 중…" : _serverOk.Value ? "서버 연결됨" : "서버에 연결할 수 없어요",
                         UiTheme.FontSmall - 4, UiTheme.Text3).horizontalOverflow = HorizontalWrapMode.Overflow;
-            SmallLink(status, "서버 자동 찾기", UiTheme.CyanLight, Discover);
-            SmallLink(status, "주소 변경", UiTheme.CyanLight, () => { _editServer = !_editServer; Redraw(); });
+            SmallLink(status, _editServer ? "닫기" : "서버 설정", UiTheme.CyanLight, () => { _editServer = !_editServer; Redraw(); });
             if (!string.IsNullOrEmpty(_discoverNote)) UiKit.Label(card, _discoverNote, UiTheme.FontSmall - 4, _discovering ? UiTheme.Amber : UiTheme.Text2, false, TextAnchor.MiddleCenter);
             if (_serverOk == false)
+            {
                 UiKit.Label(card, "PC에서 StartServer.bat 을 켜고 Quest와 같은 Wi-Fi인지 확인하세요.\n(처음 한 번 Backend/open-firewall.bat 을 관리자 권한으로 실행)", UiTheme.FontSmall - 4, UiTheme.Text3, false, TextAnchor.MiddleCenter);
+                UiKit.Button(card, "서버 없이 연습하기 (봇전)", BtnStyle.Info, () => MetaFlow.Instance?.StartOffline(), -1, 54, UiTheme.FontSmall);
+            }
             if (!_editServer) return;
+            UiKit.Label(card, BackendClient.Instance.ServerUrl, UiTheme.FontSmall - 4, UiTheme.Text3, false, TextAnchor.MiddleCenter);
             var r = UiKit.HBox(card, 10, 0, TextAnchor.MiddleLeft, "ServerUrl");
             var url = UiKit.Input(r, "서버 PC IP (예: 192.168.0.10)", false, 80, 52);
             url.text = BackendClient.Instance.ServerUrl;
@@ -456,6 +417,10 @@ namespace SpellboundVR.UI
                 Redraw();
                 CheckServer();
             }, 110, 52);
+            var more = UiKit.HBox(card, 10, 0, TextAnchor.MiddleCenter, "ServerMore");
+            more.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            SmallLink(more, "같은 Wi-Fi에서 자동 찾기", UiTheme.CyanLight, Discover);
+            SmallLink(more, "서버 없이 시작", UiTheme.CyanLight, () => MetaFlow.Instance?.StartOffline());
         }
 
         // ── 작은 부품 ──────────────────────────────────────────
@@ -527,7 +492,7 @@ namespace SpellboundVR.UI
             MetaState.LoadPlayer(() =>
             {
                 done?.Invoke();
-                if (IsOpen) Ui.Go(MetaScreenId.Lobby);
+                if (IsOpen) MetaFlow.Instance.ShowEntry();
             });
         }
     }

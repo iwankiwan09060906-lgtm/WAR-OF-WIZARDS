@@ -37,10 +37,10 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: S08_Shield
-  EffectDuration: 8
-  ShieldAmount: 180
-  RegenDelay: 3
-  RegenPerSecond: 12
+  EffectDuration: 7
+  ShieldAmount: 155
+  RegenDelay: 2.5
+  RegenPerSecond: 10
   AttackMultiplier: 1
   AttackSpeedMultiplier: 1
   MoveSpeedMultiplier: 1

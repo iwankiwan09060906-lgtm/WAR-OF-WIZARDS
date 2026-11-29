@@ -1,8 +1,3 @@
-// 메타 UI 배경 — 프로토타입의 공통 배경을 UGUI로: 가운데 보라 빛 번짐 + 서로 반대로 천천히 도는 마법진 두 겹(MagicCircle.tsx)
-// + 아래에서 위로 떠오르는 보라 · 청록 입자(Particles.tsx) + 화면 네 모서리 ㄱ자 테두리(FrameCorners).
-// 화면마다 분위기(Tint)만 바꾼다: 기본 보라, 회원가입 청록, 패배 빨강.
-
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,123 +5,56 @@ namespace SpellboundVR.UI
 {
     public sealed class MagicBackdrop : MonoBehaviour
     {
-        private struct Particle
-        {
-            public RectTransform Rt;
-            public Image Img;
-            public float Speed, Drift, Phase, Size;
-        }
-
-        private RectTransform _outer, _inner;
-        private Image _glow, _glow2, _outerImg, _innerImg;
-        private readonly List<Particle> _particles = new List<Particle>();
-        private float _circleAlpha = 0.22f;
-        private Color _tint = UiTheme.Purple;
+        private Image _paper, _seal, _edge;
+        private static Sprite s_grain;
 
         public static MagicBackdrop Build(RectTransform canvasRoot)
         {
-            var root = UiKit.Stretch(UiKit.Node(canvasRoot, "MagicBackdrop"));
+            var root = UiKit.Stretch(UiKit.Node(canvasRoot, "MenuBackdrop"));
             root.SetAsFirstSibling();
-            var b = root.gameObject.AddComponent<MagicBackdrop>();
+            var backdrop = root.gameObject.AddComponent<MagicBackdrop>();
             var bg = UiKit.Panel(root, UiTheme.Bg0, null, "Base");
             UiKit.Stretch(bg.rectTransform);
-            bg.raycastTarget = true; // 메뉴 뒤 클릭이 새지 않게
-            b._glow = UiKit.Panel(root, UiTheme.Alpha(UiTheme.Purple, 0.42f), null, "Glow");
-            b._glow.sprite = UiTheme.Glow();
-            b._glow.rectTransform.anchorMin = b._glow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            b._glow.rectTransform.sizeDelta = new Vector2(2300, 1500);
-            b._glow2 = UiKit.Panel(root, UiTheme.Alpha(UiTheme.Cyan, 0.10f), null, "Glow2");
-            b._glow2.sprite = UiTheme.Glow();
-            b._glow2.rectTransform.anchorMin = b._glow2.rectTransform.anchorMax = new Vector2(0.78f, 0.25f);
-            b._glow2.rectTransform.sizeDelta = new Vector2(900, 900);
-            b._outerImg = Circle(root, "CircleOuter", UiTheme.MagicCircle(false));
-            b._innerImg = Circle(root, "CircleInner", UiTheme.MagicCircle(true));
-            b._outer = b._outerImg.rectTransform;
-            b._inner = b._innerImg.rectTransform;
-            var rng = new System.Random(7);
-            for (int i = 0; i < 26; i++)
-            {
-                var img = UiKit.Panel(root, Color.white, null, "Particle");
-                img.sprite = UiTheme.Glow(32);
-                var rt = img.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2((float)rng.NextDouble(), 0f);
-                float size = 6f + (float)rng.NextDouble() * 10f;
-                rt.sizeDelta = new Vector2(size, size);
-                img.color = rng.NextDouble() > 0.5 ? UiTheme.Alpha(UiTheme.Purple, 0.85f) : UiTheme.Alpha(UiTheme.Cyan, 0.8f);
-                b._particles.Add(new Particle
-                {
-                    Rt = rt, Img = img, Size = size,
-                    Speed = 40f + (float)rng.NextDouble() * 70f,
-                    Drift = 10f + (float)rng.NextDouble() * 25f,
-                    Phase = (float)rng.NextDouble() * 1100f,
-                });
-            }
-            // 화면 네 모서리 ㄱ자
-            for (int i = 0; i < 4; i++)
-            {
-                var corner = UiKit.Node(root, "FrameCorner");
-                corner.anchorMin = corner.anchorMax = new Vector2(i % 2, i / 2);
-                corner.pivot = new Vector2(i % 2, i / 2);
-                corner.anchoredPosition = new Vector2(i % 2 == 0 ? 24 : -24, i / 2 == 0 ? 24 : -24);
-                corner.sizeDelta = new Vector2(44, 44);
-                var h = UiKit.Panel(corner, UiTheme.Alpha(UiTheme.Purple, 0.45f));
-                h.rectTransform.anchorMin = new Vector2(0f, i / 2);
-                h.rectTransform.anchorMax = new Vector2(1f, i / 2);
-                h.rectTransform.sizeDelta = new Vector2(0f, 3f);
-                h.rectTransform.anchoredPosition = Vector2.zero;
-                h.rectTransform.pivot = new Vector2(0.5f, i / 2);
-                var v = UiKit.Panel(corner, UiTheme.Alpha(UiTheme.Purple, 0.45f));
-                v.rectTransform.anchorMin = new Vector2(i % 2, 0f);
-                v.rectTransform.anchorMax = new Vector2(i % 2, 1f);
-                v.rectTransform.sizeDelta = new Vector2(3f, 0f);
-                v.rectTransform.anchoredPosition = Vector2.zero;
-                v.rectTransform.pivot = new Vector2(i % 2, 0.5f);
-            }
-            b.SetMood(UiTheme.Purple, 0.22f);
-            return b;
+            bg.raycastTarget = true;
+            backdrop._paper = UiKit.Panel(root, UiTheme.Bg1, Grain(), "Paper");
+            UiKit.Stretch(backdrop._paper.rectTransform, 24f, 24f, 24f, 24f);
+            backdrop._paper.raycastTarget = false;
+            backdrop._edge = UiKit.Panel(root, UiTheme.Line, null, "Top rule");
+            UiKit.Anchor(backdrop._edge.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(24f, -26f), new Vector2(-24f, -24f));
+            backdrop._edge.raycastTarget = false;
+            backdrop._seal = UiKit.Panel(root, UiTheme.Alpha(UiTheme.PlayHi, 0.1f), UiTheme.MagicCircle(false), "Seal");
+            var seal = backdrop._seal.rectTransform;
+            seal.anchorMin = seal.anchorMax = new Vector2(0.84f, 0.28f);
+            seal.sizeDelta = new Vector2(730f, 730f);
+            backdrop._seal.raycastTarget = false;
+            return backdrop;
         }
 
-        private static Image Circle(RectTransform root, string name, Sprite sprite)
-        {
-            var img = UiKit.Panel(root, Color.white, null, name);
-            img.sprite = sprite;
-            img.type = Image.Type.Simple;
-            img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            img.rectTransform.sizeDelta = new Vector2(860, 860);
-            return img;
-        }
-
-        /// <summary>분위기 색과 마법진 밝기 (0~1)</summary>
         public void SetMood(Color tint, float circleAlpha)
         {
-            _tint = tint;
-            _circleAlpha = circleAlpha;
-            if (_glow != null) _glow.color = UiTheme.Alpha(tint, 0.42f);
-            if (_outerImg != null) _outerImg.color = new Color(1f, 1f, 1f, circleAlpha);
-            if (_innerImg != null) _innerImg.color = new Color(1f, 1f, 1f, circleAlpha);
+            _paper.color = Color.Lerp(UiTheme.Bg1, tint, 0.055f);
+            _edge.color = Color.Lerp(UiTheme.Line, tint, 0.35f);
+            _seal.color = UiTheme.Alpha(tint, Mathf.Clamp01(circleAlpha * 0.48f));
         }
 
-        private void Update()
+        private static Sprite Grain()
         {
-            float t = Time.unscaledTime;
-            float dt = Time.unscaledDeltaTime;
-            if (_outer != null) _outer.localRotation = Quaternion.Euler(0, 0, -t * 18f);   // 20초에 한 바퀴쯤
-            if (_inner != null) _inner.localRotation = Quaternion.Euler(0, 0, t * 24f);
-            float pulse = 0.85f + 0.15f * Mathf.Sin(t * 1.6f);
-            if (_innerImg != null) _innerImg.color = new Color(1f, 1f, 1f, _circleAlpha * pulse);
-            for (int i = 0; i < _particles.Count; i++)
+            if (s_grain != null) return s_grain;
+            const int size = 256;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color32[size * size];
+            var random = new System.Random(671);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
             {
-                var p = _particles[i];
-                p.Phase += p.Speed * dt;
-                if (p.Phase > 1200f) p.Phase -= 1200f;
-                float y = p.Phase - 20f;
-                float fade = Mathf.Clamp01(y / 120f) * Mathf.Clamp01((1150f - y) / 160f);
-                p.Rt.anchoredPosition = new Vector2(Mathf.Sin((t + i) * 0.4f) * p.Drift, y);
-                var c = p.Img.color;
-                c.a = fade * 0.85f;
-                p.Img.color = c;
-                _particles[i] = p;
+                float falloff = Mathf.Abs((float)x / size - 0.42f) + Mathf.Abs((float)y / size - 0.67f) * 0.5f;
+                byte value = (byte)(255 - falloff * 32f - random.Next(0, 9));
+                pixels[y * size + x] = new Color32(value, value, value, 255);
             }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            s_grain = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * 0.5f);
+            return s_grain;
         }
     }
 }

@@ -7,6 +7,8 @@
 
 using System.Collections.Generic;
 using UnityEngine;
+using SpellboundVR.Spells;
+using SpellboundVR.Backend;
 using UnityEngine.UI;
 
 namespace SpellboundVR.UI
@@ -104,7 +106,7 @@ namespace SpellboundVR.UI
                 var txt = UiKit.VBox(r, 2, 0, TextAnchor.MiddleLeft, "Text");
                 UiKit.Size(txt, -1, -1, 1);
                 UiKit.Label(txt, s.Name, UiTheme.FontBody, blocked ? UiTheme.Text3 : UiTheme.Text, true);
-                UiKit.Label(txt, $"{s.Code} · {MetaSkills.Kinds[s.Kind].label} · {s.Cooldown:0}s", UiTheme.FontSmall - 4, UiTheme.Text3);
+                UiKit.Label(txt, $"{s.Code} · {MetaSkills.Kinds[s.Kind].label} · 마나 {SpellDefinition.ManaCostFor(DeckService.ToSpellId(s.Code))}", UiTheme.FontSmall - 4, UiTheme.Text3);
                 if (slot >= 0)
                 {
                     var no = UiKit.Badge(b.transform, slot + 1, 34);
@@ -138,13 +140,12 @@ namespace SpellboundVR.UI
             Figure(pair, false, s.Code, "발동하는 마법진");
             var facts = UiKit.HBox(detail, 10, 0, TextAnchor.MiddleLeft, "Facts");
             facts.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-            Fact(facts, $"{s.Cooldown:0}초", "쿨타임");
+            Fact(facts, $"{SpellDefinition.ManaCostFor(DeckService.ToSpellId(s.Code))}", "마나");
             Fact(facts, MetaSkills.Kinds[s.Kind].aim, "조준");
-            Fact(facts, s.High ? "게임당 3회" : "없음", "제한");
 
             // 내 덱 8칸
             var box = UiKit.Card(side, 20, 10, "Deck");
-            UiKit.Label(box, "내 덱 · HUD 슬롯 순서 (2줄 × 4칸, 키보드 1~8과 같은 순서)", UiTheme.FontLabel, UiTheme.Text3, true);
+            UiKit.Label(box, "내 덱 · 위 4장은 시작 손패, 아래 4장은 대기열", UiTheme.FontLabel, UiTheme.Text3, true);
             var slots = UiKit.Grid(box, new Vector2(157, 118), new Vector2(10, 10), 4, "Slots");
             UiKit.Size(slots, -1, 246);
             for (int i = 0; i < DeckSize; i++)
@@ -195,7 +196,7 @@ namespace SpellboundVR.UI
                     MetaState.SaveDeck(_draft, () => { done(); StartBattle(); }, e => { done(); MetaUiRoot.Toast(e, Tone.Enemy); });
                 }, 320, 70, UiTheme.FontTitle - 2);
                 go.interactable = Validate() == null;
-                UiKit.Halo(go.transform, UiTheme.Purple);
+
                 return;
             }
             Button save = null;

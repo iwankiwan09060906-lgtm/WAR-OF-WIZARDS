@@ -69,6 +69,8 @@ namespace SpellboundVR.Spells.Behaviors
                 SuppressImpactFx = true,
                 OnHit = new SummonDrop(def, hpMultiplier),
             };
+            if (def.SummonKind == MinionKind.Dragon)
+                world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 1.5f, world.GetPlayerWorldColumn(team));
             OffMapShot.Apply(def, world, team, position, ref launch, -1); // 내 쪽에서 들어와 내 소환 지점으로
             world.LaunchProjectile(launch);
         }
@@ -76,7 +78,8 @@ namespace SpellboundVR.Spells.Behaviors
         public void OnProjectileArrived(ISpellWorld world, in ProjectileArrival arrival)
         {
             if (!world.IsPlayerAlive(arrival.CasterTeam)) return;
-            world.PublishFx(_def.SpellId, VfxPart.Cast, arrival.Position, 0.05f, arrival.WorldColumn);
+            if (_def.SummonKind != MinionKind.Dragon)
+                world.PublishFx(_def.SpellId, VfxPart.Cast, arrival.Position, 0.05f, arrival.WorldColumn);
             if (!world.SpawnUnit(arrival.CasterTeam, _def.SummonKind, arrival.WorldColumn, arrival.Position, _hpMultiplier, out _))
                 Debug.LogWarning($"[SummonDrop] {_def.Code} 소환 실패 (생존 상한 · 풀 부족)");
         }

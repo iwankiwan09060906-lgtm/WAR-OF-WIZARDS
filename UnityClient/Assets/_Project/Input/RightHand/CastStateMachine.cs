@@ -222,9 +222,15 @@ namespace SpellboundVR.Input
         private void HandleDirectSlot(int slot)
         {
             if (State == CastState.Drawing || State == CastState.Recognizing) return;
-            if (_deck == null || !_deck.IsReady(slot))
+            if (_deck == null || (!recognizeAllRunes && !_deck.IsReady(slot)))
             {
-                _session.Events.RaiseLocalRejection(_deck != null && _deck.GetSpellId(slot) <= 0 ? "Empty slot" : "Slot not ready");
+                string reason = _deck?.GetState(slot) switch
+                {
+                    SlotState.Queued => "대기열에 있는 스킬입니다",
+                    SlotState.InsufficientMana => "마나가 부족합니다",
+                    _ => "사용할 수 없는 스킬입니다",
+                };
+                _session.Events.RaiseLocalRejection(reason);
                 return;
             }
             var def = _session.Catalog.Get(_deck.GetSpellId(slot));
@@ -234,7 +240,7 @@ namespace SpellboundVR.Input
                 return;
             }
             if (State == CastState.Aiming && aimPointer != null) aimPointer.End();
-            _selectedSlot = slot;
+            _selectedSlot = recognizeAllRunes ? -1 : slot;
             _selectedSpell = def;
             _session.Client?.ReportActivity();
             OnRuneRecognized?.Invoke(def, slot);
@@ -327,12 +333,12 @@ namespace SpellboundVR.Input
 
             int slot = _deck.FindSlot(match.SpellId);
             var def = _session.Catalog.Get(match.SpellId);
-            if (recognizeAllRunes && slot < 0)
+            if (recognizeAllRunes)
             {
-                // 덱 밖의 룬 — 테스트 진행 (아이콘 · 조준까지, 시전 요청 없음)
+                // 자유 연습에서는 덱과 마나에 관계없이 테스트 요청을 보낸다.
                 _selectedSlot = -1;
                 _selectedSpell = def != null ? def : TestSpell(match.SpellId);
-                Debug.Log($"[RuneTest] {SpellIds.Code(match.SpellId)} {_selectedSpell.DisplayName} 인식 (덱 밖 — 시전 요청 없이 테스트)");
+                Debug.Log($"[RuneTest] {SpellIds.Code(match.SpellId)} {_selectedSpell.DisplayName} 인식 (자유 연습)");
                 SetState(CastState.RuneReady);
                 OnRuneRecognized?.Invoke(_selectedSpell, -1);
                 return;
@@ -387,11 +393,14 @@ namespace SpellboundVR.Input
             if (_selectedSpell.RequiresAim && aimPointer != null)
             {
                 var aim = aimPointer.Current;
-                if (aim.Valid)
+                if (!aim.Valid)
                 {
-                    request.TargetColumn = aim.LocalColumn;
-                    request.TargetDepth = aim.Depth;
+                    _session.Events.RaiseLocalRejection("전장 안에 조준 위치를 지정해 주세요");
+                    Cancel(CastCancelReason.None);
+                    return;
                 }
+                request.TargetColumn = aim.LocalColumn;
+                request.TargetDepth = aim.Depth;
                 aimPointer.End();
             }
 
@@ -410,8 +419,8 @@ namespace SpellboundVR.Input
         }
 
         /// <summary>
-        /// 덱 밖 룬의 테스트 시전 — 카탈로그에 있는 스킬이면 SlotIndex = -1 로 서버에 보낸다
-        /// (로컬 봇전 서버만 허용: 쿨타임 · 횟수 없이 실제 발동. PC 서버는 거절).
+        /// 자유 연습 룬의 테스트 시전 — 카탈로그에 있는 스킬이면 SlotIndex = -1 로 서버에 보낸다
+        /// (로컬 봇전 서버만 허용: 마나 소모 없이 실제 발동. PC 서버는 거절).
         /// </summary>
         private void CommitTestCast()
         {
@@ -440,7 +449,7 @@ namespace SpellboundVR.Input
             {
                 _session.Client.RequestCast(request);
                 OnCastRequested?.Invoke(request);
-                Debug.Log($"[RuneTest] {_selectedSpell.Code} {_selectedSpell.DisplayName} 테스트 시전 요청 (조준: {target}, 덱 밖 — 쿨타임 없음)");
+                Debug.Log($"[RuneTest] {_selectedSpell.Code} {_selectedSpell.DisplayName} 테스트 시전 요청 (조준: {target}, 자유 연습)");
             }
             else
             {

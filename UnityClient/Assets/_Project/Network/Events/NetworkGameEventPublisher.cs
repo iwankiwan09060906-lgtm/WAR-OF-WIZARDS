@@ -25,8 +25,6 @@ namespace SpellboundVR.Network
         public event Action<Team, int, int> OnHpChanged;
         public event Action<Team, Column> OnPositionChanged;
         public event Action<int, SlotState> OnSlotStateChanged;
-        public event Action<int, float> OnSlotCooldownStarted;
-        public event Action<int, int> OnHighPowerUsesChanged;
         public event Action<string> OnCastRejected;
         public event Action<int, string, bool, float> OnStatusEffectChanged;
         public event Action<Team, bool, bool> OnDefenseLayerChanged;
@@ -205,12 +203,7 @@ namespace SpellboundVR.Network
                 ref var sl = ref s.Slot(LocalTeam, i);
                 ref var ps = ref _prev.Slot(LocalTeam, i);
                 if (full || sl.State != ps.State) OnSlotStateChanged?.Invoke(i, (SlotState)sl.State);
-                bool cdStarted = sl.State == (byte)SlotState.Cooldown &&
-                                 (full || ps.State != (byte)SlotState.Cooldown || Mathf.Abs(sl.CooldownEndTime - ps.CooldownEndTime) > 0.01f);
-                if (cdStarted)
-                    OnSlotCooldownStarted?.Invoke(i, Mathf.Max(0f, sl.CooldownEndTime - s.Header.MatchTime));
-                if (sl.SpellId > 100 && (full || sl.HighPowerUsesLeft != ps.HighPowerUsesLeft))
-                    OnHighPowerUsesChanged?.Invoke(i, sl.HighPowerUsesLeft);
+
             }
 
             // 구조물 · 방어 계층 · 돌파

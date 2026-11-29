@@ -11,6 +11,8 @@ using System.Collections.Generic;
 using System.IO;
 using SpellboundVR.Backend;
 using SpellboundVR.Core;
+using SpellboundVR.Contracts;
+using SpellboundVR.Spells;
 using SpellboundVR.Input;
 using SpellboundVR.Network;
 using SpellboundVR.UI;
@@ -98,13 +100,28 @@ namespace SpellboundVR.EditorTools
             }
             yield return new WaitForSecondsRealtime(1f);
             MetaFlow.Instance.StartOffline();
-            if (MetaState.Deck.Count == 0) MetaState.Deck = new List<string> { "S03", "S07", "S08", "S01", "S11", "S13", "H01", "H04" };
+            MetaState.Deck = new List<string> { "S08", "S03", "S07", "H01", "S04", "S11", "S13", "H06" };
             MetaFlow.Instance.StartMatch(new MatchContext
             {
                 Mode = MatchResultService.ModeBot, OpponentName = "Bot", OpponentBot = true, Players = Players,
             });
 
             var boot = FindAnyObjectByType<GameBootstrap>();
+            var host = FindAnyObjectByType<LocalMatchHost>();
+            if (host == null)
+            {
+                Finish("로컬 전투 호스트를 찾지 못했습니다");
+                yield break;
+            }
+            float readyUntil = Time.realtimeSinceStartup + 12f;
+            while (host.Simulation.Phase != MatchPhase.Playing && Time.realtimeSinceStartup < readyUntil) yield return null;
+            if (host.Simulation.Phase != MatchPhase.Playing)
+            {
+                Finish("경기가 시작되지 않았습니다");
+                yield break;
+            }
+            yield return VerifyHand(host);
+            VerifyHud(boot);
             float start = Time.realtimeSinceStartup;
             int shot = 0;
             int casts = 0;
@@ -126,6 +143,60 @@ namespace SpellboundVR.EditorTools
                 }
             }
             Finish(null);
+        }
+
+        private IEnumerator VerifyHand(LocalMatchHost host)
+        {
+            var sim = host.Simulation;
+            var player = sim.GetPlayer(host.LocalTeam);
+            var initialMana = player.Mana;
+            CheckHand(HandRotationService.GetState(player, 3) == SlotState.InsufficientMana, "손패 고유 스킬의 마나 제한");
+            CheckHand(HandRotationService.GetState(player, 4) == SlotState.Queued, "5번째 카드는 대기열 맨 앞");
+            host.RequestCast(new SpellCastRequest { SpellId = SpellIds.H01_Freeze, SlotIndex = 3 });
+            host.RequestCast(new SpellCastRequest { SpellId = SpellIds.S04_ArrowRain, SlotIndex = 4 });
+            yield return new WaitForSeconds(0.2f);
+            CheckHand(player.Mana >= initialMana && player.Slots[4].RotationIndex == 4, "거절된 시전이 마나와 순서를 유지");
+            var shield = new SpellCastRequest { SpellId = SpellIds.S08_Shield, SlotIndex = 0 };
+            host.RequestCast(shield);
+            host.RequestCast(shield);
+            yield return new WaitForSeconds(0.2f);
+            CheckHand(player.Mana < initialMana - 2.5f && player.Mana > initialMana - 3.2f, "동일 틱의 중복 요청에서 마나 1회 차감");
+            CheckHand(player.Slots[0].RotationIndex == 7 && player.Slots[4].RotationIndex == 3, "시전 카드와 대기열 첫 카드 순환");
+            CheckHand(player.Slots[5].RotationIndex == 4, "대기열 나머지 순서 보존");
+            sim.DebugFillMana(host.LocalTeam);
+            host.RequestCast(new SpellCastRequest { SpellId = SpellIds.H01_Freeze, SlotIndex = 3 });
+            yield return new WaitForSeconds(0.5f);
+            CheckHand(player.Slots[3].RotationIndex == 7, "마나 충전 후 고유 스킬 시전");
+        }
+
+        private void CheckHand(bool ok, string description)
+        {
+            if (!ok) _errors.Add("손패 검증 실패: " + description);
+        }
+
+        private void VerifyHud(GameBootstrap boot)
+        {
+            var hud = FindAnyObjectByType<BattleHudView>();
+            CheckHand(hud != null && hud.CanvasRect != null, "스킬창 생성");
+            if (hud == null || hud.CanvasRect == null) return;
+            int visibleCards = 0;
+            foreach (Transform child in hud.CanvasRect)
+            {
+                if (!child.name.StartsWith("Slot") || !child.gameObject.activeSelf) continue;
+                visibleCards++;
+                var size = ((RectTransform)child).sizeDelta;
+                CheckHand(size.y > size.x, "세로형 스킬 카드");
+            }
+            CheckHand(visibleCards == 4, "대기열 제외 손패 4장 표시");
+            var indicators = hud.CanvasRect.parent;
+            CheckHand(indicators.Find("Match timing") != null, "스킬창 바깥의 경기 시간");
+            if (!boot.Session.Arena.IsDuel)
+            {
+                var map = indicators.Find("Map");
+                CheckHand(map != null && ((RectTransform)map).anchorMin == Vector2.zero, "좌측 하단 미니맵");
+                CheckHand(GameObject.Find("FilledFloor") != null, "개인전의 연결된 마당");
+            }
+            CheckHand(FindAnyObjectByType<SkillGuideView>() != null, "PC 룬 가이드");
         }
 
         private void Capture(GameBootstrap boot, string label)

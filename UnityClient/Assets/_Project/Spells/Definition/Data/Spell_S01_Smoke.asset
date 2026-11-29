@@ -22,7 +22,7 @@ MonoBehaviour:
   Behavior: 4
   FocusCategory: 0
   Dodgeable: 1
-  BaseDamage: 40
+  BaseDamage: 32
   Radius: 2
   MaxDepth: 1
   ProjectileSpeed: 14
@@ -34,7 +34,7 @@ MonoBehaviour:
   OffMapDistance: 24
   OffMapHeight: 9
   OffMapArrivalHeight: 0
-  OffMapFlightSeconds: 2
+  OffMapFlightSeconds: 1.65
   OffMapVisualScale: 5
   TickInterval: 0.5
   TickDamageRamp: 0
@@ -43,7 +43,7 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: S01_Blind
-  EffectDuration: 5
+  EffectDuration: 3.5
   ShieldAmount: 0
   RegenDelay: 3
   RegenPerSecond: 0

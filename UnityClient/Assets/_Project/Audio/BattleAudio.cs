@@ -205,8 +205,8 @@ namespace SpellboundVR.Audio
         private void HandleSlot(int slot, SlotState state)
         {
             if (slot < 0 || slot >= _slotState.Length) return;
-            if (state == SlotState.Ready && _slotState[slot] == SlotState.Cooldown && _phase == MatchPhase.Playing)
-                SoundManager.Play("SFX_CooldownReadyChime", SoundVolume.Gesture * 0.8f, null, 0.15f);
+            if (state == SlotState.Ready && _slotState[slot] == SlotState.InsufficientMana && _phase == MatchPhase.Playing)
+                SoundManager.Play("SFX_SpellReady", SoundVolume.Gesture * 0.42f, null, 0.15f);
             _slotState[slot] = state;
         }
 
@@ -238,7 +238,7 @@ namespace SpellboundVR.Audio
             else if (prev == CastState.Aiming) SoundManager.StopKeyed("charge");
         }
 
-        private void HandleRecognized(SpellDefinition def, int slot) => SoundManager.Play("SFX_RuneRecognized", SoundVolume.Gesture);
+        private void HandleRecognized(SpellDefinition def, int slot) => SoundManager.Play("SFX_SpellReady", SoundVolume.Gesture);
 
         private void HandleRecognitionFailed(string reason) => SoundManager.Play("SFX_RuneFailCancel", SoundVolume.Gesture, null, 0.4f);
 
@@ -337,11 +337,11 @@ namespace SpellboundVR.Audio
                     else if (part == VfxPart.Field) SoundManager.StartKeyed("S02" + who + lane, "SFX_S02PoisonBubbleLoop", v * 0.7f, pos, dur);
                     break;
                 case SpellIds.S03_Fireball:
-                    if (part == VfxPart.Cast) SoundManager.Play("SFX_S03FireballProjectile", v, pos);
+                    if (part == VfxPart.Telegraph) SoundManager.Play("SFX_S03FireballProjectile", v, pos, pitch: 0.83f);
                     else if (part == VfxPart.Impact) SoundManager.Play("SFX_S03FireballImpact", v, pos);
                     break;
                 case SpellIds.S04_ArrowRain:
-                    if (part == VfxPart.Cast) SoundManager.Play("SFX_S04ArrowRainProjectile", v, pos);
+                    if (part == VfxPart.Telegraph) SoundManager.Play("SFX_S04ArrowRainProjectile", v, pos);
                     else if (part == VfxPart.Impact) SoundManager.Play("SFX_S04ArrowRainImpact", v, pos, 0.25f);
                     break;
                 case SpellIds.S05_Tornado:
@@ -371,12 +371,15 @@ namespace SpellboundVR.Audio
                     if (part == VfxPart.Cast) SoundManager.Play("SFX_S10ConcentrateCharge", v, pos);
                     break;
                 case SpellIds.H01_Freeze:
-                    if (part == VfxPart.Field && SoundManager.Play("SFX_H01FreezeImpact", v, pos, 1f))
-                        SoundManager.PlayLater(dur, "SFX_H01FreezeMelt", v * 0.8f, pos);
+                    if (part == VfxPart.Cast && SoundManager.Play("SFX_H01FreezeImpact", v, pos, 0.4f))
+                    {
+                        float spread = _session.Arena.FieldLength * 1.5f / Spells.Behaviors.FreezeWave.Speed;
+                        SoundManager.PlayLater(spread + dur, "SFX_H01FreezeMelt", v * 0.8f, pos);
+                    }
                     break;
                 case SpellIds.H02_Laser:
                     if (part == VfxPart.Telegraph) SoundManager.Play("SFX_H02LaserTelegraph", v, pos, 0.3f);
-                    else if (part == VfxPart.Field) SoundManager.StartKeyed("H02" + who, "SFX_H02LaserBeamLoop", v * 0.8f, pos, dur);
+                    else if (part == VfxPart.Field) SoundManager.StartKeyed("H02" + who, "SFX_H02LaserBeamLoop", v * 0.64f, pos, dur, pitch: 0.78f);
                     break;
                 case SpellIds.H03_Drain:
                     if (part == VfxPart.Impact) SoundManager.Play("SFX_H03DrainAbsorb", v, pos, 0.3f);
@@ -393,9 +396,13 @@ namespace SpellboundVR.Audio
                     }
                     break;
                 case SpellIds.H05_Rage:
-                    // Cast 와 Field 가 함께 와서 한 번만
-                    if ((part == VfxPart.Cast || part == VfxPart.Field) && SoundManager.Play("SFX_H05RageAuraCast", v, pos, 0.8f))
-                        SoundManager.PlayLater(0.4f, "SFX_H05RageRoar", v * 0.8f, pos);
+                    if (part == VfxPart.Cast) SoundManager.Play("SFX_H05RageAuraCast", v, pos, 0.3f);
+                    else if (part == VfxPart.Field)
+                    {
+                        Vector3 direction = _session.Arena.ToWorldDirection(_session.Arena.GetLane(Team.Home, lane).Dir);
+                        SoundManager.Play("SFX_H05RageRoar", v, pos + Vector3.up, 0f);
+                        SoundManager.Play("SFX_H05RageRoar", v * 0.48f, pos + direction * 2f + Vector3.up, 0f, 0.87f);
+                    }
                     break;
                 // S11 · S12 · S13 · H06 소환 · 설치 소리는 유닛이 나타날 때 ArenaStateView 가 낸다
             }

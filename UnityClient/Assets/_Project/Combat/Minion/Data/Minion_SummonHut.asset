@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Minion_SummonHut
   m_EditorClassIdentifier: Assembly-CSharp::SpellboundVR.Combat.MinionDefinition
   Kind: 7
-  MaxHp: 1400
+  MaxHp: 1100
   Damage: 0
   AttackInterval: 0
   AttackRange: 0
@@ -27,6 +27,6 @@ MonoBehaviour:
   IsSummon: 0
   SplashRadius: 0
   FlightHeight: 0
-  Lifetime: 40
+  Lifetime: 33
   SpawnInterval: 2.5
   SpawnKind: 5

@@ -93,40 +93,40 @@ namespace SpellboundVR.Combat
                 case MinionKind.AxeOrc:
                     // 미니언 3~4기를 한 번에 베는 탱커형 근접 (도끼 휘두르기 반경 2.4m)
                     d.IsSummon = true;
-                    d.MaxHp = 1100f; d.Damage = 65f; d.AttackInterval = 1.6f; d.AttackRange = 1.5f;
-                    d.MoveSpeed = 1.5f; d.DetectRange = 7f; d.BodyRadius = 0.8f;
+                    d.MaxHp = 850f; d.Damage = 58f; d.AttackInterval = 1.6f; d.AttackRange = 1.5f;
+                    d.MoveSpeed = 1.65f; d.DetectRange = 7f; d.BodyRadius = 0.8f;
                     d.SplashRadius = 2.4f; d.StructureDamageMultiplier = 1.5f; d.TowerTargetPriority = 0;
-                    d.Lifetime = 40f;
+                    d.Lifetime = 36f;
                     break;
                 case MinionKind.Dragon:
                     // 공중 원거리 화염 (작은 범위)
                     d.IsSummon = true;
-                    d.MaxHp = 450f; d.Damage = 45f; d.AttackInterval = 2.0f; d.AttackRange = 6f;
-                    d.MoveSpeed = 1.8f; d.DetectRange = 9f; d.BodyRadius = 0.8f;
+                    d.MaxHp = 500f; d.Damage = 42f; d.AttackInterval = 2.15f; d.AttackRange = 6f;
+                    d.MoveSpeed = 2f; d.DetectRange = 9f; d.BodyRadius = 0.8f;
                     d.SplashRadius = 1.5f; d.FlightHeight = 3.5f; d.TowerTargetPriority = 1;
-                    d.Lifetime = 40f;
+                    d.Lifetime = 34f;
                     break;
                 case MinionKind.Skeleton:
                     // §14.3 근접 미니언 체력의 절반
                     d.IsSummon = true;
-                    d.MaxHp = 90f; d.Damage = 10f; d.AttackInterval = 1f; d.AttackRange = 0.8f;
+                    d.MaxHp = 85f; d.Damage = 10f; d.AttackInterval = 1f; d.AttackRange = 0.8f;
                     d.MoveSpeed = 1.8f; d.DetectRange = 6f; d.BodyRadius = 0.3f; d.TowerTargetPriority = 1;
-                    d.Lifetime = 30f;
+                    d.Lifetime = 26f;
                     break;
                 case MinionKind.Turret:
                     // 타워(초당 88, 사거리 7)보다 약간 약한 고정 포탑
                     d.IsStructure = true;
-                    d.MaxHp = 900f; d.Damage = 55f; d.AttackInterval = 1f; d.AttackRange = 7f;
+                    d.MaxHp = 700f; d.Damage = 46f; d.AttackInterval = 1.1f; d.AttackRange = 7f;
                     d.MoveSpeed = 0f; d.DetectRange = 7f; d.BodyRadius = 0.7f;
-                    d.Lifetime = 45f;
+                    d.Lifetime = 36f;
                     break;
                 case MinionKind.SummonHut:
                     d.IsStructure = true;
                     // 고위력(게임당 3회) — 단단하고 오래 버티며 해골을 빠르게 내보낸다
-                    d.MaxHp = 1400f; d.Damage = 0f; d.AttackInterval = 0f; d.AttackRange = 0f;
+                    d.MaxHp = 1100f; d.Damage = 0f; d.AttackInterval = 0f; d.AttackRange = 0f;
                     d.MoveSpeed = 0f; d.DetectRange = 0f; d.BodyRadius = 0.8f;
                     d.SpawnInterval = 2.5f; d.SpawnKind = MinionKind.Skeleton;
-                    d.Lifetime = 40f;
+                    d.Lifetime = 33f;
                     break;
             }
             return d;

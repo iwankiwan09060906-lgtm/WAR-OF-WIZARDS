@@ -25,7 +25,7 @@ MonoBehaviour:
   BaseDamage: 50
   Radius: 2
   MaxDepth: 1
-  ProjectileSpeed: 30
+  ProjectileSpeed: 27
   ShotCount: 1
   ShotInterval: 0.1
   ArcHeight: 0
@@ -37,7 +37,7 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: H04_Reflect
-  EffectDuration: 10
+  EffectDuration: 5.5
   ShieldAmount: 0
   RegenDelay: 3
   RegenPerSecond: 0

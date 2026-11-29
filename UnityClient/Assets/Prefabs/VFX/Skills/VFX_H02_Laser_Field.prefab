@@ -491,9 +491,9 @@ ParticleSystem:
         m_RotationOrder: 4
     startColor:
       serializedVersion: 2
-      minMaxState: 0
-      minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.5, g: 0.95, b: 1, a: 1}
+      minMaxState: 2
+      minColor: {r: 0.7, g: 0.4, b: 1, a: 1}
+      maxColor: {r: 1, g: 0.73, b: 0.32, a: 1}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}

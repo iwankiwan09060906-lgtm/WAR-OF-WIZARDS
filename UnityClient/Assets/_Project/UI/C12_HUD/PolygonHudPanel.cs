@@ -1,9 +1,4 @@
-// 다인전 HUD (C12 안) — BattleHudView 가 다인전이면 FfaHudPanel 대신 만든다.
-//   · 상대 카드 최대 5장: 왼쪽 이웃 → 건너편 → 오른쪽 이웃 순서 (가리키는 방향 순서와 같다).
-//     번호 · 이름(AI 는 AI) · HP 막대 · 넥서스 · "이웃"(소환할 수 있는 상대) · 탈락 순위
-//   · 전장 지도: 지금 정N각형 — 변(이웃 레인)은 진하게, 대각선(직접 공격 길)은 옅게, 넥서스 · 유닛 점. 내 자리가 아래.
-//     탈락으로 링이 바뀌면 다시 그린다. 2명이면 1:1 레인 3개.
-// 스냅샷만 읽어 그린다 (표시 전용). 초당 몇 번만 갱신한다. 관전 중에는 보고 있는 사람 기준 (Tick 의 me).
+// 스냅샷으로 화면 좌측 하단의 전장 미니맵을 그린다.
 
 using SpellboundVR.Arena;
 using SpellboundVR.Contracts;
@@ -17,26 +12,12 @@ namespace SpellboundVR.UI
 {
     public sealed class PolygonHudPanel
     {
-        private const int MaxCards = TeamUtil.TeamCount - 1;
-        private const float CardWidth = 98f;
         private const float MapRadius = 72f;
         private const int MaxDots = 64;
         private const int MaxLines = 18;
         private const float RefreshInterval = 0.2f;
 
-        private struct EnemyCard
-        {
-            public GameObject Root;
-            public Image Back;
-            public Text Title;
-            public Text Hp;
-            public RectTransform Bar;
-            public Image Nexus;
-            public Text Status;
-        }
-
         private readonly ClientSession _session;
-        private readonly EnemyCard[] _cards = new EnemyCard[MaxCards];
         private readonly Image[] _nodes = new Image[TeamUtil.TeamCount];
         private readonly Image[] _nexus = new Image[TeamUtil.TeamCount];
         private readonly Image[] _lines = new Image[MaxLines];
@@ -49,41 +30,7 @@ namespace SpellboundVR.UI
         public PolygonHudPanel(RectTransform hud, ClientSession session)
         {
             _session = session;
-            for (int c = 0; c < _cards.Length; c++) _cards[c] = BuildCard(hud, c);
             BuildMap(hud);
-        }
-
-        private static EnemyCard BuildCard(RectTransform hud, int index)
-        {
-            // HUD 오른쪽 위 (1:1 의 상대 카드 · 상대 방어 자리)
-            var pos = new Vector2(12f + (CardWidth + 6f) * (index + 0.5f), 232f);
-            var card = new EnemyCard();
-            var back = UiKit.Panel(hud, Color.white, null, "Enemy" + index);
-            back.sprite = UiTheme.Cut(new Color(0f, 0f, 0f, 0.45f), UiTheme.Alpha(UiTheme.Enemy, 0.45f), 0, 2);
-            back.type = Image.Type.Sliced;
-            Place(back.rectTransform, pos, new Vector2(CardWidth, 134f));
-            card.Root = back.gameObject;
-            card.Back = back;
-            var rt = back.rectTransform;
-            card.Title = Label(rt, new Vector2(0f, 48f), new Vector2(CardWidth - 8f, 24f), 13, TextAnchor.MiddleCenter, UiTheme.Hex(0xf87171));
-            card.Hp = Label(rt, new Vector2(0f, 24f), new Vector2(CardWidth - 8f, 22f), 15, TextAnchor.MiddleCenter, UiTheme.Text);
-
-            var track = UiKit.Panel(rt, UiTheme.Alpha(UiTheme.Enemy, 0.15f), null, "Track");
-            Place(track.rectTransform, new Vector2(0f, 4f), new Vector2(CardWidth - 12f, 9f));
-            var fill = UiKit.Panel(track.rectTransform, UiTheme.Enemy, null, "Fill").rectTransform;
-            fill.anchorMin = Vector2.zero;
-            fill.anchorMax = Vector2.one;
-            fill.pivot = new Vector2(0f, 0.5f);
-            fill.offsetMin = fill.offsetMax = Vector2.zero;
-            card.Bar = fill;
-
-            card.Nexus = UiKit.Panel(rt, Color.white, null, "Nexus");
-            card.Nexus.sprite = UiTheme.Cut(new Color(1f, 1f, 1f, 0.16f), Color.white, 0, 2);
-            card.Nexus.type = Image.Type.Sliced;
-            Place(card.Nexus.rectTransform, new Vector2(0f, -20f), new Vector2(CardWidth - 16f, 22f));
-            Label(card.Nexus.rectTransform, Vector2.zero, new Vector2(CardWidth - 16f, 22f), 12, TextAnchor.MiddleCenter, Color.white).text = "넥서스";
-            card.Status = Label(rt, new Vector2(0f, -48f), new Vector2(CardWidth - 6f, 22f), 12, TextAnchor.MiddleCenter, UiTheme.Text2);
-            return card;
         }
 
         private void BuildMap(RectTransform hud)
@@ -91,7 +38,9 @@ namespace SpellboundVR.UI
             var back = UiKit.Panel(hud, Color.white, null, "Map");
             back.sprite = UiTheme.Cut(new Color(0f, 0f, 0f, 0.5f), UiTheme.Alpha(UiTheme.Purple, 0.4f), 8, 2);
             back.type = Image.Type.Sliced;
-            Place(back.rectTransform, new Vector2(-395f, -218f), new Vector2(190f, 170f));
+            Place(back.rectTransform, new Vector2(112f, 100f), new Vector2(190f, 170f));
+            back.rectTransform.anchorMin = back.rectTransform.anchorMax = Vector2.zero;
+            back.rectTransform.anchoredPosition = new Vector2(112f, 100f);
             _map = back.rectTransform;
             for (int i = 0; i < _lines.Length; i++)
             {
@@ -187,17 +136,6 @@ namespace SpellboundVR.UI
                 LayoutMap(me);
             }
 
-            // 카드: 링에서 나부터 시계 방향 1 ~ N-1번째 = 왼쪽 이웃 → 오른쪽 이웃 (내가 링에 없으면 0번 자리 다음부터)
-            int n = arena.RingCount, mine = arena.RingIndex(me), shown = 0;
-            for (int step = 1; step < n && shown < _cards.Length; step++)
-            {
-                Team enemy = arena.RingTeam((mine < 0 ? 0 : mine) + step);
-                if (enemy == me) continue;
-                PaintCard(ref _cards[shown++], s, enemy, step == 1 || step == n - 1, step == 1 ? "◀ " : step == n - 1 ? "▶ " : "▲ ");
-            }
-            for (int i = shown; i < _cards.Length; i++)
-                if (_cards[i].Root.activeSelf) _cards[i].Root.SetActive(false);
-
             for (int t = 0; t < _nodes.Length; t++)
             {
                 if (!_nodes[t].gameObject.activeSelf) continue;
@@ -219,22 +157,5 @@ namespace SpellboundVR.UI
                 if (_dots[i].gameObject.activeSelf) _dots[i].gameObject.SetActive(false);
         }
 
-        private static void PaintCard(ref EnemyCard card, MatchSnapshot s, Team enemy, bool neighbor, string side)
-        {
-            if (!card.Root.activeSelf) card.Root.SetActive(true);
-            ref var p = ref s.Players[(int)enemy];
-            string name = !string.IsNullOrEmpty(s.Names[(int)enemy]) ? s.Names[(int)enemy] : p.IsBot != 0 ? "AI" : "";
-            card.Title.text = side + TeamUtil.SeatNumber(enemy) + "번 " + name;
-            card.Title.color = FallbackVisuals.TeamColor(enemy);
-            card.Hp.text = p.Hp + " / " + p.MaxHp;
-            card.Bar.anchorMax = new Vector2(p.MaxHp > 0 ? Mathf.Clamp01((float)p.Hp / p.MaxHp) : 0f, 1f);
-            card.Bar.offsetMax = Vector2.zero;
-            bool nexus = s.Structure(enemy, true).Alive != 0;
-            card.Nexus.color = nexus ? UiTheme.Cyan : UiTheme.Enemy;
-            card.Back.color = Color.white;
-            // 이웃 = 소환 · 웨이브가 가는 상대. 넥서스가 무너졌으면 내 유닛이 본체를 친다
-            card.Status.text = neighbor ? (nexus ? "이웃 · 소환 가능" : "<color=" + UiKit.Hex(UiTheme.Amber) + ">이웃 · 돌파!</color>")
-                                        : "건너편 · 공격만";
-        }
     }
 }

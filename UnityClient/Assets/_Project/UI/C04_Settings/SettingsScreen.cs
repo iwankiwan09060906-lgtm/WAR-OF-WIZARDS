@@ -67,6 +67,7 @@ namespace SpellboundVR.UI
 
         protected override void Build(RectTransform body)
         {
+            UiKit.Button(Ui.HeaderRight, "튜토리얼", BtnStyle.Ghost, () => Ui.Go(MetaScreenId.Tutorial), -1, 50, UiTheme.FontSmall);
             UiKit.Button(Ui.HeaderRight, "기본값", BtnStyle.Ghost, () =>
             {
                 MetaState.ResetSettings();
@@ -78,19 +79,10 @@ namespace SpellboundVR.UI
             var grid = UiKit.Grid(col, new Vector2(894, 410), new Vector2(28, 22), 2, "Groups");
             UiKit.Size(grid, -1, 2 * 410 + 22);
             var s = MetaState.Settings;
-            foreach (var (title, english, color, items) in Groups)
+            foreach (var (title, _, color, items) in Groups)
             {
-                var card = UiKit.Card(grid, 26, 10, "Group", new Color(0.12f, 0.06f, 0.28f, 0.22f), UiTheme.Alpha(UiTheme.Purple, 0.32f));
-                // 섹션 머리: 색 마름모 · 영문(Cinzel) · 한글 제목 · 아래 선
-                var sectionHead = UiKit.HBox(card, 14, 0, TextAnchor.MiddleLeft, "SectionHead");
-                sectionHead.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-                var gem = UiKit.Node(sectionHead, "Gem");
-                UiKit.Size(gem, 18, 18);
-                var d = UiKit.Panel(gem, color);
-                d.rectTransform.sizeDelta = new Vector2(12, 12);
-                d.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
-                UiKit.Display(sectionHead, english, UiTheme.FontTitle - 2, UiTheme.Hex(0xede9fe));
-                UiKit.Label(sectionHead, title, UiTheme.FontSmall - 2, UiTheme.Alpha(color == UiTheme.Purple ? UiTheme.PurpleLight : color, 0.9f));
+                var card = UiKit.Card(grid, 26, 10, "Group", UiTheme.Panel2, UiTheme.Alpha(UiTheme.Purple, 0.32f));
+                UiKit.Display(card, title, UiTheme.FontTitle, UiTheme.Text);
                 UiKit.Size(UiKit.Panel(card, UiTheme.Alpha(UiTheme.Purple, 0.25f), null, "SectionLine"), -1, 1);
                 foreach (var it in items)
                 {
@@ -133,7 +125,7 @@ namespace SpellboundVR.UI
             UiKit.Label(info, "변경 사항은 이 기기에 바로 저장됩니다.", UiTheme.FontSmall, UiTheme.Text2);
             UiKit.Label(info, "메뉴는 오른손 레이 + 핀치로 조작하며, 전투에 들어가면 UI 레이는 자동으로 꺼집니다.", UiTheme.FontSmall - 4, UiTheme.Text3);
             var save = UiKit.Button(foot, "저장 후 돌아가기", BtnStyle.Play, () => { MetaState.SaveSettings(); Ui.Go(MetaScreenId.Lobby); }, 280, 60);
-            UiKit.Halo(save.transform, UiTheme.Purple, 0.18f, 30, 18);
+
         }
     }
 }

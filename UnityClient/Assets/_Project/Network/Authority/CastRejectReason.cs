@@ -18,6 +18,8 @@ namespace SpellboundVR.Network
         QueueFull,
         /// <summary>4인 개인전: 그 레인의 상대가 이미 탈락</summary>
         LaneClosed,
+        CardQueued,
+        InsufficientMana,
     }
 
     public static class CastRejectReasonText
@@ -38,6 +40,8 @@ namespace SpellboundVR.Network
                 case CastRejectReason.UnitCapReached: return "Unit limit reached";
                 case CastRejectReason.QueueFull: return "Server busy";
                 case CastRejectReason.LaneClosed: return "That wizard is out";
+                case CastRejectReason.CardQueued: return "대기열에 있는 스킬입니다";
+                case CastRejectReason.InsufficientMana: return "마나가 부족합니다";
                 default: return "Rejected";
             }
         }

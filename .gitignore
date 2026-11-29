@@ -121,3 +121,5 @@ Tools/BotLab/bin/
 Tools/BotLab/obj/
 Tools/BotLab/UnityCheck/bin/
 Tools/BotLab/UnityCheck/obj/
+Builds/
+GestureTools/MediaPipe/python/

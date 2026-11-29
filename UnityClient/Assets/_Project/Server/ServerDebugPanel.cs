@@ -102,17 +102,17 @@ namespace SpellboundVR.Server
                 }
                 _sb.Append("  N ").Append(sim.Defense.NexusAlive(team) ? Mathf.CeilToInt(sim.Defense.Nexus(team).Hp).ToString() : "X")
                    .Append(NexusLock.IsLocked(sim.Defense, team) ? " (locked)" : "").Append('\n');
-                _sb.Append("   slots: ");
+                _sb.Append("   mana: ").Append(p.Mana.ToString("0.0")).Append("   slots: ");
                 for (int i = 0; i < DeckData.SlotCount; i++)
                 {
                     var s = p.Slots[i];
                     if (s.SpellId <= 0) continue;
                     _sb.Append(i + 1).Append(':').Append(SpellIds.Code(s.SpellId)).Append('=');
-                    switch (s.State)
+                    switch (HandRotationService.GetState(p, i))
                     {
                         case SlotState.Ready: _sb.Append("R"); break;
-                        case SlotState.Cooldown: _sb.Append(Mathf.CeilToInt(s.CooldownEndTime - sim.MatchTime)).Append('s'); break;
-                        case SlotState.Exhausted: _sb.Append("EX"); break;
+                        case SlotState.Queued: _sb.Append("Q"); break;
+                        case SlotState.InsufficientMana: _sb.Append("M"); break;
                         default: _sb.Append("D"); break;
                     }
                     _sb.Append(' ');

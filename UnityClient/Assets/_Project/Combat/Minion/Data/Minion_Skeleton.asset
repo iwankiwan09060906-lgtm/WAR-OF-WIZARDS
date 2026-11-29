@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Minion_Skeleton
   m_EditorClassIdentifier: Assembly-CSharp::SpellboundVR.Combat.MinionDefinition
   Kind: 5
-  MaxHp: 90
+  MaxHp: 85
   Damage: 10
   AttackInterval: 1
   AttackRange: 0.8
@@ -27,6 +27,6 @@ MonoBehaviour:
   IsSummon: 1
   SplashRadius: 0
   FlightHeight: 0
-  Lifetime: 30
+  Lifetime: 26
   SpawnInterval: 0
   SpawnKind: 5

@@ -37,13 +37,10 @@ namespace SpellboundVR.Presentation
             { "VFX_S10_Focus_Cast", "VFX_S16_player Buff_Cast" },
             { "VFX_S11_AxeWarrior_Cast", "VFX_S17_Melee Minion_Cast" },
             { "VFX_S12_Mage_Cast", "VFX_S18_Caster Minion_Cast" },
-            { "VFX_S13_Turret_Cast", "VFX_S19_turret tower_Cast" },
             { "VFX_H01_Freeze_Cast", "VFX_S03_timestop_Cast" },
-            { "VFX_H02_Laser_Cast", "VFX_S10_laser_Cast" },
             { "VFX_H03_Drain_Telegraph", "VFX_S08_Lifesteal_Cast" },
             { "VFX_H04_ReflectBarrier_Cast", "VFX_S11_Shield_Cast" },
             { "VFX_H05_Rage_Cast", "VFX_S14_Minon Buff_Cast" },
-            { "VFX_H06_SummonTower_Cast", "VFX_S20_turret Minion_Cast" },
         };
 
         private Dictionary<string, GameObject> _byName;

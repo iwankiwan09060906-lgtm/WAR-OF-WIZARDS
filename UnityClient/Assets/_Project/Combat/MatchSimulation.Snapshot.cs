@@ -41,6 +41,7 @@ namespace SpellboundVR.Combat
                 ps.Alive = (byte)(p.Alive ? 1 : 0);
                 ps.Hp = Mathf.CeilToInt(p.Hp);
                 ps.MaxHp = Mathf.CeilToInt(p.MaxHp);
+                ps.Mana = p.Mana;
                 ps.Accuracy = p.Accuracy;
                 ps.AttackMultiplier = GetDisplayAttackMultiplier((Team)t);
                 ps.Place = (byte)p.Place;
@@ -77,10 +78,8 @@ namespace SpellboundVR.Combat
                     ref readonly SlotRuntime sr = ref p.Slots[i];
                     ref var ss = ref s.Slots[t * DeckData.SlotCount + i];
                     ss.SpellId = (short)sr.SpellId;
-                    ss.State = (byte)sr.State;
-                    ss.HighPowerUsesLeft = (byte)Mathf.Max(0, sr.HighPowerUsesLeft);
-                    ss.CooldownEndTime = sr.CooldownEndTime;
-                    ss.CooldownDuration = sr.CooldownDuration;
+                    ss.State = (byte)HandRotationService.GetState(p, i);
+                    ss.RotationIndex = sr.RotationIndex;
                 }
             }
 
@@ -152,7 +151,7 @@ namespace SpellboundVR.Combat
 
             byte mask = 0;
             for (int i = 0; i < DeckData.SlotCount; i++)
-                if (self.Slots[i].State == SlotState.Ready) mask |= (byte)(1 << i);
+                if (HandRotationService.GetState(self, i) == SlotState.Ready) mask |= (byte)(1 << i);
 
             int incoming = _projectiles.CountIncoming(this, team, out int nearestCol, out float eta);
 

@@ -177,12 +177,13 @@ namespace SpellboundVR.Core
         /// online: PC 서버(Fusion) 경기 (서버가 잡아 준 랭킹전 · 친선전 — 빌드 모드 무관) / false: 이 기기 안에서 봇과 (봇 연습 · 스킬 테스트).
         /// allowAllRunes: 덱 밖 룬 19종도 시전 (스킬 테스트 전용 — 로컬 경기에서만 동작).
         /// </summary>
-        public void BeginBattle(int[] deck, bool online, bool allowAllRunes, ArenaMode mode = ArenaMode.Duel)
+        public void BeginBattle(int[] deck, bool online, bool allowAllRunes, ArenaMode mode = ArenaMode.Duel, float practiceTimeLimit = 0f)
         {
             if (_session != null) return;
             if (deck != null && deck.Length == localDeck.Length) localDeck = deck;
             _allowAllRunes = allowAllRunes && !online;
             SetArenaMode(mode);
+            _practiceTimeLimit = online ? 0f : practiceTimeLimit;
             StartClient(networked: online);
         }
 
@@ -379,13 +380,15 @@ namespace SpellboundVR.Core
 #endif
         }
 
+        private float _practiceTimeLimit;
+
         private MatchSimulation CreateSimulation(bool localMode)
         {
             var effectiveRules = _matchRules;
-            if (localMode && (!localAfkEnabled || metaUi))
+            if (localMode && (!localAfkEnabled || _practiceTimeLimit > 0f || metaUi))
             {
                 effectiveRules = Instantiate(_matchRules); // 에셋 원본을 바꾸지 않도록 사본 사용
-                if (!localAfkEnabled)
+                if (!localAfkEnabled || _practiceTimeLimit > 0f)
                 {
                     effectiveRules.AfkForfeitSeconds = 1e9f;
                     effectiveRules.AfkWarningSeconds = 1e9f;
@@ -397,6 +400,7 @@ namespace SpellboundVR.Core
                                           meleeDefinition, rangedDefinition, bruteDefinition, seed);
             if (unitDefinitions != null)
                 for (int i = 0; i < unitDefinitions.Length; i++) sim.SetUnitDefinition(unitDefinitions[i]);
+            sim.PracticeTimeLimit = _practiceTimeLimit;
             sim.AllowTestCasts = localMode && _allowAllRunes; // 덱 밖 룬 테스트 시전 (스킬 테스트 · 메타 UI 없는 개발 모드, PC 서버는 항상 거절)
             return sim;
         }
@@ -426,7 +430,6 @@ namespace SpellboundVR.Core
             // 시전 흐름
             var markerGo = new GameObject("[AimMarker]");
             var marker = markerGo.AddComponent<AimMarkerView>();
-            marker.Initialize(vfxCatalog);
             var aim = gameObject.AddComponent<AimPointer>();
             aim.markerView = marker;
             var cast = gameObject.AddComponent<CastStateMachine>();
@@ -438,7 +441,7 @@ namespace SpellboundVR.Core
 
             // 표시
             var lineGo = new GameObject("[MagicLine]", typeof(LineRenderer));
-            lineGo.AddComponent<MagicLineRenderer>().Initialize(input, cast, input is KeyboardInput ? 0.004f : 0.006f);
+            lineGo.AddComponent<MagicLineRenderer>().Initialize(input, cast, input is HandTrackingInput ? 0.006f : 0.012f, _session);
             gameObject.AddComponent<RuneReadyDisplay>().Initialize(cast, input, head, runeLibrary);
             var presentation = new GameObject("[Presentation]");
             if (_arenaMode != ArenaMode.Duel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog); // 구조물 · 팀 아트를 쓰기 전에 (4인 · 다인전)
@@ -450,18 +453,16 @@ namespace SpellboundVR.Core
             presentation.AddComponent<DamageTextView>().Initialize(_session, head);
             presentation.AddComponent<BlindOverlayView>().Initialize(_session, head);
             var hud = gameObject.AddComponent<BattleHudView>();
+            Camera desktopCamera = null;
             if (!(input is HandTrackingInput))
             {
-                // 데스크톱 화면(헤드셋 없음): 고개를 숙일 수 없으니 시점을 아래로 기울이고 HUD는 화면 하단에 작게
                 platform.viewPitch = desktopViewPitch;
-                hud.localPosition = new Vector3(0f, -0.43f, 1.0f);
-                hud.tiltDegrees = 10f;
-                hud.worldScale = 0.0005f;
+                desktopCamera = head.GetComponent<Camera>();
+                if (desktopCamera == null) desktopCamera = Camera.main;
             }
             hud.localPosition += head.parent != null ? head.localPosition : Vector3.zero; // 시작 시 머리 높이 기준
-            hud.Initialize(_session, head.parent != null ? head.parent : playerRig);
-            gameObject.AddComponent<BattleCoach>().Initialize(_session, hud);
-            if (_arenaMode == ArenaMode.Polygon) gameObject.AddComponent<SkillGuideView>().Initialize(_session, input, cast, hud, head); // 카드 핀치 · 10초 쉬면 룬 실루엣 가이드
+            hud.Initialize(_session, head.parent != null ? head.parent : playerRig, desktopCamera, head);
+            gameObject.AddComponent<SkillGuideView>().Initialize(_session, input, cast, hud, head); // 카드 핀치 · 10초 쉬면 룬 실루엣 가이드
             gameObject.AddComponent<SpellboundVR.Audio.BattleAudio>().Initialize(_session, input, cast, platform, head);
             if (input is MediaPipeHandInput tracker)
             {

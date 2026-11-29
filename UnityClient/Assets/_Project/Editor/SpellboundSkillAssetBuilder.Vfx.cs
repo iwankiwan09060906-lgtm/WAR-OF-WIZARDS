@@ -652,18 +652,19 @@ namespace SpellboundVR.EditorTools
 
         private static void BuildH02Laser()
         {
-            var cyan = new Color(0.5f, 0.95f, 1f, 1f);
+            var violet = new Color(0.7f, 0.40f, 1f, 1f);
+            var gold = new Color(1f, 0.73f, 0.32f, 1f);
             var beamMat = MatVariant(LoadMat(EricMat + "Gradient_Beam_007.mat"), "Mat_H02_Beam", m =>
             {
-                m.SetColor("_TintColor", cyan * 1.6f);
-                m.SetFloat("_Brightness", 2.2f);
-                m.SetVector("_FlowSpeed", new Vector4(0f, -3f, 0f, 0f));
+                m.SetColor("_TintColor", violet * 1.15f);
+                m.SetFloat("_Brightness", 1.7f);
+                m.SetVector("_FlowSpeed", new Vector4(0f, -1.8f, 0f, 0f));
             });
             var coreMat = MatVariant(LoadMat(EricMat + "Gradient_Beam_007.mat"), "Mat_H02_BeamCore", m =>
             {
-                m.SetColor("_TintColor", new Color(1f, 1f, 1f, 1f) * 2f);
-                m.SetFloat("_Brightness", 3f);
-                m.SetVector("_FlowSpeed", new Vector4(0f, -6f, 0f, 0f));
+                m.SetColor("_TintColor", gold * 1.4f);
+                m.SetFloat("_Brightness", 2.1f);
+                m.SetVector("_FlowSpeed", new Vector4(0f, -3.8f, 0f, 0f));
             });
             // 쿼드 길이축(Y)을 +Z로: 가로 띠 · 세로 띠 십자
             var flat = Quaternion.LookRotation(Vector3.down, Vector3.forward);
@@ -680,7 +681,7 @@ namespace SpellboundVR.EditorTools
             sm.startLifetime = Range(0.3f, 0.6f);
             sm.startSize = Range(0.08f, 0.2f);
             sm.startSpeed = Range(1f, 3f);
-            sm.startColor = cyan;
+            sm.startColor = new ParticleSystem.MinMaxGradient(violet, gold);
             sm.scalingMode = ParticleSystemScalingMode.Shape;
             sm.maxParticles = 400;
             Rate(sparks, 220f);
@@ -694,9 +695,9 @@ namespace SpellboundVR.EditorTools
             // 0.5초 예고선 (가늘게)
             var warnMat = MatVariant(LoadMat(EricMat + "Gradient_Beam_007.mat"), "Mat_H02_Warning", m =>
             {
-                m.SetColor("_TintColor", new Color(1f, 0.25f, 0.2f, 1f));
+                m.SetColor("_TintColor", new Color(1f, 0.48f, 0.22f, 1f));
                 m.SetFloat("_Brightness", 1.2f);
-                m.SetVector("_FlowSpeed", new Vector4(0f, -8f, 0f, 0f));
+                m.SetVector("_FlowSpeed", new Vector4(0f, -3f, 0f, 0f));
             });
             root = NewRoot("VFX_H02_Laser_Telegraph");
             BeamQuad(root, "LineFlat", warnMat, 0.25f, flat);
@@ -706,12 +707,12 @@ namespace SpellboundVR.EditorTools
             root = NewRoot("VFX_H02_Laser_Cast");
             var pillar = Add(root, Eric + "FX_LightPillar.prefab", 0.6f, name: "Pillar");
             SetLoop(pillar, false, 2.5f);
-            Recolor(pillar, cyan);
+            Recolor(pillar, violet);
             Save(root);
 
             root = NewRoot("VFX_H02_Laser_Impact");
             Add(root, P52 + "Explode8.prefab", 0.2f, name: "Hit");
-            Recolor(root, cyan);
+            Recolor(root, gold);
             Save(root);
         }
 

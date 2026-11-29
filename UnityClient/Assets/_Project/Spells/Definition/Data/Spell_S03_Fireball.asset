@@ -22,20 +22,20 @@ MonoBehaviour:
   Behavior: 6
   FocusCategory: 0
   Dodgeable: 0
-  BaseDamage: 160
-  Radius: 2.6
+  BaseDamage: 190
+  Radius: 2.35
   MaxDepth: 1
   ProjectileSpeed: 26
   ShotCount: 1
   ShotInterval: 0.1
-  ArcHeight: 0
+  ArcHeight: 12
   TelegraphDelay: 0
   OffMap: 3
-  OffMapDistance: 4
-  OffMapHeight: 30
+  OffMapDistance: 16
+  OffMapHeight: 48
   OffMapArrivalHeight: 0
-  OffMapFlightSeconds: 3.5
-  OffMapVisualScale: 12.5
+  OffMapFlightSeconds: 1.85
+  OffMapVisualScale: 9
   TickInterval: 0.5
   TickDamageRamp: 0
   MaxTickDamage: 0

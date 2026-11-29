@@ -37,15 +37,15 @@ namespace SpellboundVR.Input
             _last = default;
             if (markerView != null)
             {
-                markerView.Show(spell != null ? spell.ThemeColor : Color.white, spell != null && spell.Targeting == SpellTargeting.Area ? spell.Radius : 0f);
+                float radius = spell != null && spell.Targeting == SpellTargeting.Area ? spell.Radius : 0f;
+                if (spell != null && spell.Behavior == SpellBehaviorType.ArrowVolley) radius += ArrowVolleyRoutine.Spread;
+                markerView.Show(spell != null ? spell.ThemeColor : Color.white, radius);
                 var arena = _session.Arena;
                 var behavior = spell != null ? spell.Behavior : SpellBehaviorType.None;
                 if (behavior == SpellBehaviorType.PoisonField)
                     markerView.SetShape(new Vector2(arena.BandHalfWidth, spell.FieldHalfDepth), true);                       // 띠 (1:1 은 3열 전체, 개인전은 레인 안)
                 else if (behavior == SpellBehaviorType.RageField)
                     markerView.SetShape(new Vector2(arena.BandHalfWidth, RageRoutine.HalfDepth(spell, arena)), true);        // 띠 × 타워~넥서스 폭
-                else if (behavior == SpellBehaviorType.ArrowVolley)
-                    markerView.SetShape(new Vector2(arena.LaneHalfWidth * 0.8f, spell.FieldHalfDepth), false);              // 레인 폭 × 깊이
                 else if (behavior == SpellBehaviorType.LightningStrikes)
                     markerView.SetShape(new Vector2(arena.LaneHalfWidth, spell.FieldHalfDepth), false);                     // 레인 폭 × 세로로 긴 범위
                 else

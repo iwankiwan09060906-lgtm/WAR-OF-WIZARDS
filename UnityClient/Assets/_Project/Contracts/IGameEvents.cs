@@ -16,14 +16,8 @@ namespace SpellboundVR.Contracts
         /// <summary>OnPositionChanged(team, column)</summary>
         event Action<Team, Column> OnPositionChanged;
 
-        /// <summary>OnSlotStateChanged(slot, state) — Ready/Cooldown/Exhausted/Disabled</summary>
+        /// <summary>OnSlotStateChanged(slot, state) — Ready / Queued / InsufficientMana / Disabled</summary>
         event Action<int, SlotState> OnSlotStateChanged;
-
-        /// <summary>OnSlotCooldownStarted(slot, duration)</summary>
-        event Action<int, float> OnSlotCooldownStarted;
-
-        /// <summary>OnHighPowerUsesChanged(slot, remaining)</summary>
-        event Action<int, int> OnHighPowerUsesChanged;
 
         /// <summary>OnCastRejected(reason)</summary>
         event Action<string> OnCastRejected;

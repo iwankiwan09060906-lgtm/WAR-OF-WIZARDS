@@ -252,7 +252,7 @@ export const GOOGLE_G = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hi
 // ───────────────────────── 화면 머리글 (프로토타입 구성) ─────────────────────────
 // 왼쪽: 게임 이름(누르면 로비) | 화면 이름, 오른쪽: 화면별 버튼 + 로비로
 export function headerHTML(title, { right = "", back = true } = {}) {
-  return `<header class="ph"><div class="ph-left"><a class="wordmark" href="#/lobby" aria-label="War of Wizards 로비로">WAR OF <b>WIZARDS</b></a><h1>${title}</h1></div>
+  return `<header class="ph"><div class="ph-left"><a class="wordmark" href="#/lobby" aria-label="Draw Your Spell 로비로">DRAW YOUR <b>SPELL</b></a><h1>${title}</h1></div>
     <div class="ph-right">${right}${back ? `<a class="btn ghost sm" href="#/lobby">${icon("back")}로비</a>` : ""}</div></header>`;
 }
 

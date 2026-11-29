@@ -22,7 +22,7 @@ MonoBehaviour:
   Behavior: 16
   FocusCategory: 0
   Dodgeable: 0
-  BaseDamage: 320
+  BaseDamage: 190
   Radius: 2
   MaxDepth: 1
   ProjectileSpeed: 20
@@ -37,7 +37,7 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: 
-  EffectDuration: 1
+  EffectDuration: 1.2
   ShieldAmount: 0
   RegenDelay: 3
   RegenPerSecond: 0
@@ -45,5 +45,5 @@ MonoBehaviour:
   AttackSpeedMultiplier: 1
   MoveSpeedMultiplier: 1
   IncomingDamageMultiplier: 1
-  EffectRatio: 2
+  EffectRatio: 1.25
   SummonKind: 0

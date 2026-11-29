@@ -129,6 +129,7 @@ namespace SpellboundVR.Network
         public byte Alive;
         public int Hp;
         public int MaxHp;
+        public float Mana;
         public int Shield;
         public float ShieldEndTime;
         /// <summary>AFK 경고 중이면 남은 초, 아니면 -1 (§10: 20초에 경고)</summary>
@@ -162,9 +163,7 @@ namespace SpellboundVR.Network
     {
         public short SpellId;
         public byte State;
-        public byte HighPowerUsesLeft;
-        public float CooldownEndTime;
-        public float CooldownDuration;
+        public byte RotationIndex;
     }
 
     public struct StructureSnap : INetworkStruct

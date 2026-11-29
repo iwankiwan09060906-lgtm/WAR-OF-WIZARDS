@@ -22,6 +22,7 @@ namespace SpellboundVR.Backend
     [Serializable]
     public class AuthResponseDto
     {
+        public bool tutorialRequired;
         public string accessToken;
         public long userId;
         public string email;

@@ -313,6 +313,7 @@ namespace SpellboundVR.Spells.Behaviors
 
     public sealed class LaserRoutine : ISpellRoutine
     {
+        private const float UnitDamageMultiplier = 15f;
         private static readonly List<int> s_buffer = new List<int>(48);
 
         private readonly SpellDefinition _def;
@@ -367,7 +368,7 @@ namespace SpellboundVR.Spells.Behaviors
             float half = Mathf.Min(world.Arena.LaneHalfWidth, _def.Radius);
             world.CollectEnemyUnitsInLaneRect(_team, _lane, 0f, _lane.Length, half, s_buffer);
             for (int i = 0; i < s_buffer.Count; i++)
-                SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage, _focus);
+                SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage * UnitDamageMultiplier, _focus);
 
             // 상대 플레이어: 매 틱 그 칸에 있으면 명중 (칸을 옮기면 그 틱부터 피함)
             if (world.IsPlayerAlive(_target) && world.GetPlayerWorldColumn(_target) == _aimColumn)

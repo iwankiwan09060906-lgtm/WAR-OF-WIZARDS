@@ -15,21 +15,21 @@ MonoBehaviour:
   SpellId: 102
   DisplayName: Laser Beam
   VfxName: Laser
-  ThemeColor: {r: 0.55, g: 0.9, b: 1, a: 1}
+  ThemeColor: {r: 0.7, g: 0.4, b: 1, a: 1}
   Tier: 1
   Targeting: 2
   Executor: 2
   Behavior: 15
   FocusCategory: 0
   Dodgeable: 1
-  BaseDamage: 40
-  Radius: 1.2
+  BaseDamage: 30
+  Radius: 2.1
   MaxDepth: 1
   ProjectileSpeed: 20
   ShotCount: 1
   ShotInterval: 0.1
   ArcHeight: 0
-  TelegraphDelay: 0.5
+  TelegraphDelay: 0.7
   TickInterval: 0.2
   TickDamageRamp: 0
   MaxTickDamage: 0
@@ -37,7 +37,7 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: 
-  EffectDuration: 4
+  EffectDuration: 3.2
   ShieldAmount: 0
   RegenDelay: 3
   RegenPerSecond: 0

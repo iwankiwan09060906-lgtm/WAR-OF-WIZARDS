@@ -180,6 +180,7 @@ namespace SpellboundVR.EditorTools
                 new StateSpec { Name = "FlyFast", Clip = LoadClip(anim + "FlyForward.fbx", "Fly Forward"), Speed = 1.4f },
                 new StateSpec { Name = "Frozen", Clip = LoadClip(anim + "FlyIdle.fbx", "Fly Float"), Speed = 0f },
                 new StateSpec { Name = "Stunned", Clip = LoadClip(anim + "getHit.fbx", ""), Speed = 1f },
+                new StateSpec { Name = "Roar", Clip = LoadClip(anim + "Scream.fbx", "Scream"), Speed = 2.75f },
             });
             SetupAnimator(model, ac);
             Save(root, ModelOut);

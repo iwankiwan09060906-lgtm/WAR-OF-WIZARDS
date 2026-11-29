@@ -120,7 +120,7 @@ namespace SpellboundVR.UI
             if (MetaState.LoggedIn)
             {
                 if (MetaState.Profile == null && !MetaState.Offline) MetaState.LoadPlayer(null);
-                _ui.Go(pending ?? MetaScreenId.Lobby);
+                _ui.Go(pending ?? EntryScreen);
                 if (!string.IsNullOrEmpty(MetaState.PendingToast))
                 {
                     MetaUiRoot.Toast(MetaState.PendingToast, Tone.Enemy);
@@ -132,7 +132,7 @@ namespace SpellboundVR.UI
             {
                 _ui.Go(MetaScreenId.Login);
                 AuthService.RestoreSession(
-                    _ => MetaState.LoadPlayer(() => { if (_ui.CurrentId == MetaScreenId.Login) _ui.Go(MetaScreenId.Lobby); }),
+                    _ => MetaState.LoadPlayer(() => { if (_ui.CurrentId == MetaScreenId.Login) ShowEntry(); }),
                     _ => { });
                 return;
             }
@@ -151,7 +151,48 @@ namespace SpellboundVR.UI
         public void StartOffline()
         {
             MetaState.StartOffline(_boot.localDeck);
-            _ui.Go(MetaScreenId.Lobby);
+            ShowEntry();
+        }
+
+        private static string TutorialKey
+        {
+            get
+            {
+                if (MetaState.Offline) return "wow.tutorial.offline";
+                var user = AuthService.CurrentUser;
+                if (user == null) return null;
+                if (user.email == "demo@wow.dev") return "wow.tutorial.demo";
+                return user.tutorialRequired ? "wow.tutorial." + BackendClient.Instance.ServerUrl + "." + user.playerId : null;
+            }
+        }
+
+        public static bool RequiresTutorial
+        {
+            get
+            {
+                string key = TutorialKey;
+                return key != null && PlayerPrefs.GetInt(key, 0) == 0;
+            }
+        }
+
+        private static MetaScreenId EntryScreen => RequiresTutorial ? MetaScreenId.Tutorial : MetaScreenId.Lobby;
+
+        public void ShowEntry()
+        {
+            var screen = EntryScreen;
+            _ui.Go(screen);
+            if (screen == MetaScreenId.Lobby && !MetaState.Offline) AuthService.CompleteTutorial();
+        }
+
+        private static void CompleteTutorial()
+        {
+            string key = TutorialKey;
+            if (key != null)
+            {
+                PlayerPrefs.SetInt(key, 1);
+                PlayerPrefs.Save();
+            }
+            if (!MetaState.Offline) AuthService.CompleteTutorial();
         }
 
         // ── 전투 ─────────────────────────────────────────────
@@ -185,7 +226,8 @@ namespace SpellboundVR.UI
             var deck = new int[Deck.DeckData.SlotCount];
             for (int i = 0; i < deck.Length && i < ids.Length; i++) deck[i] = ids[i];
             _boot.LocalPlayerName = MetaState.Nickname;
-            _boot.BeginBattle(deck, _online, skillTest && _boot.recognizeAllRunes, ctx.ArenaMode);
+            bool freePractice = skillTest && !ctx.TutorialPractice && _boot.recognizeAllRunes;
+            _boot.BeginBattle(deck, _online, freePractice, ctx.ArenaMode, ctx.TutorialPractice ? 90f : 0f);
             MetaState.ApplySettings(); // 전투용 비네팅 등은 BeginBattle에서 생긴다
 
             _events = _boot.Session != null ? _boot.Session.Events : null;
@@ -333,6 +375,12 @@ namespace SpellboundVR.UI
             if (_resultAt > 0f && Time.unscaledTime >= _resultAt)
             {
                 _resultAt = -1f;
+                if (MetaState.Match?.TutorialPractice == true)
+                {
+                    if (!_forfeited) CompleteTutorial();
+                    ReturnTo(EntryScreen);
+                    return;
+                }
                 _ui.Go(MetaScreenId.Result);
             }
             if (!_battleStarted) return;
@@ -395,13 +443,13 @@ namespace SpellboundVR.UI
             if (!string.IsNullOrEmpty(message)) MetaState.PendingToast = message;
             var connector = FindAnyObjectByType<ClientConnector>();
             if (connector != null) connector.Leave();
-            ReturnTo(MetaScreenId.Lobby);
+            ReturnTo(EntryScreen);
         }
 
         /// <summary>게임 종료 (확인 창)</summary>
         public void QuitGame()
         {
-            _ui.Confirm("게임 종료", "War of Wizards를 종료할까요?", "종료", true, ok =>
+            _ui.Confirm("게임 종료", "Draw Your Spell을 종료할까요?", "종료", true, ok =>
             {
                 if (!ok) return;
                 Debug.Log("[MetaFlow] 게임 종료");

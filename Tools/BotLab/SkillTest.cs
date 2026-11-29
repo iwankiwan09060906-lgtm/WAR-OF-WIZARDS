@@ -280,6 +280,54 @@ internal static class SkillTest
         }
     }
 
+    private static void ArrowRainSpreadsAcrossWaves()
+    {
+        var sim = Start(Duel(), SpellIds.S04_ArrowRain, out var rules);
+        var def = sim.Catalog.Get(SpellIds.S04_ArrowRain);
+        var log = new FxLog();
+        sim.SetEventSink(log);
+        Cast(sim, Team.Home, def.SpellId, Column.Center, 0.5f);
+        float step = rules.LocalTickInterval;
+        int afterFirstWave = Mathf.CeilToInt((def.OffMapFlightSeconds + def.ShotInterval * 0.5f) / step);
+        int afterLastWave = Mathf.CeilToInt((def.OffMapFlightSeconds + def.ShotInterval * 3f) / step);
+        for (int i = 0; i < afterFirstWave; i++) sim.Tick(step);
+        int firstImpacts = log.Fx.FindAll(f => f.part == VfxPart.Impact && f.spell == def.SpellId).Count;
+        for (int i = afterFirstWave; i < afterLastWave; i++) sim.Tick(step);
+        var impacts = log.Fx.FindAll(f => f.part == VfxPart.Impact && f.spell == def.SpellId);
+        bool spread = impacts.Exists(f => (f.at - impacts[0].at).sqrMagnitude > 4f);
+        Check(firstImpacts == 4 && impacts.Count == def.ShotCount && spread,
+              "Arrow Rain lands in waves and covers distinct points around the aim");
+    }
+
+    private static void LaserClearsAimedLane()
+    {
+        var arena = Duel();
+        var sim = Start(arena, SpellIds.H02_Laser, out var rules);
+        var brute = sim.GetMinionDefinition(MinionKind.Brute);
+        int aimed = arena.ResolveLane(Team.Home, Column.Center);
+        int adjacent = arena.ResolveLane(Team.Home, Column.Right);
+        sim.SpawnUnit(Team.Away, brute, aimed, arena.GetLane(Team.Home, aimed).Point(20f));
+        sim.SpawnUnit(Team.Away, brute, adjacent, arena.GetLane(Team.Home, adjacent).Point(20f));
+        UnitState inside = null, outside = null;
+        foreach (var unit in sim.Units)
+        {
+            if (!unit.Active) continue;
+            if (unit.Lane == aimed) inside = unit;
+            else if (unit.Lane == adjacent) outside = unit;
+        }
+        if (inside == null || outside == null)
+        {
+            Check(false, "Laser test: both targets spawn");
+            return;
+        }
+        float outsideHp = outside.Hp;
+        Cast(sim, Team.Home, SpellIds.H02_Laser, Column.Center, 0f);
+        int steps = Mathf.CeilToInt(1.15f / rules.LocalTickInterval);
+        for (int i = 0; i < steps; i++) sim.Tick(rules.LocalTickInterval);
+        Check((inside.Dead || !inside.Active) && outside.Hp == outsideHp,
+              "Laser clears a heavy unit within the opening ticks and leaves the adjacent lane untouched");
+    }
+
     private static void SummonLands()
     {
         var arena = Duel();
@@ -307,7 +355,9 @@ internal static class SkillTest
         Check(near.Hp < nearHp && far.Hp == farHp, $"프리즈: 내 앞부터 얼어붙는다 (가까운 {nearHp:0}→{near.Hp:0} / 먼 {farHp:0}→{far.Hp:0})");
         for (int i = 0; i < 60; i++) sim.Tick(dt);
         Check(far.Hp < farHp, $"프리즈: 물결이 끝까지 퍼진다 ({farHp:0} → {far.Hp:0})");
-        Check(far.FrozenUntil > sim.MatchTime + 7f, $"프리즈: 10초 동안 언다 (남은 {far.FrozenUntil - sim.MatchTime:0.0}초)");
+        float freezeDuration = sim.Catalog.Get(SpellIds.H01_Freeze).EffectDuration;
+        float remaining = far.FrozenUntil - sim.MatchTime;
+        Check(remaining > freezeDuration - 1f && remaining <= freezeDuration, $"프리즈: 설정 {freezeDuration:0.0}초 (남은 {remaining:0.0}초)");
         var enemy = sim.GetPlayer(Team.Away);
         float enemyHp = enemy.Hp;
         Cast(sim, Team.Home, SpellIds.H01_Freeze, Column.Center, 0f);
@@ -358,7 +408,7 @@ internal static class SkillTest
                 lastProgress = p.CastProgress;
                 anyAim |= p.CastLane != PlayerSnap.NoCastLane;
             }
-            if (sim.GetPlayer(Team.Away).Slots[0].State != SlotState.Ready) castAt = sim.MatchTime;
+            if (sim.GetPlayer(Team.Away).Slots[0].RotationIndex != 0) castAt = sim.MatchTime;
         }
         Check(firstSeen >= 0f, "봇: 시전 전에 준비 단계가 스냅샷에 나온다");
         Check(grew, $"봇: 진행률이 오른다 (마지막 {lastProgress}/255)");
@@ -389,7 +439,7 @@ internal static class SkillTest
             shown |= snap.Players[(int)Team.Away].CastPhase != 0;
         }
         Check(shown, "봇 실패: 실패하기 전에 룬을 그리는 모습은 보인다");
-        Check(sim.GetPlayer(Team.Away).Slots[0].State == SlotState.Ready, "봇 실패: 시전하지 않아 쿨타임이 돌지 않는다");
+        Check(sim.GetPlayer(Team.Away).Slots[0].RotationIndex == 0, "봇 실패: 손패가 바뀌지 않는다");
         Check(snap.Players[(int)Team.Away].CastPhase == 0, "봇 실패: 준비 표시가 사라진다");
     }
 
@@ -530,6 +580,8 @@ internal static class SkillTest
         CheckFlight(SpellIds.S01_Smoke, Column.Center, 0f, "연막탄");
         CheckFlight(SpellIds.S12_Mage, Column.Center, 0f, "드래곤");
         FireballHits();
+        ArrowRainSpreadsAcrossWaves();
+        LaserClearsAimedLane();
         TornadoFollowsLane();
         FfaSkillsStayInLane(SpellIds.S02_PoisonField, "독 장판", Column.Left, 0.5f);
         FfaSkillsStayInLane(SpellIds.S03_Fireball, "파이어볼", Column.Left, 0.5f);

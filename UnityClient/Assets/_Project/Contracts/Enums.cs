@@ -31,20 +31,12 @@ namespace SpellboundVR.Contracts
         Global,
     }
 
-    /// <summary>8슬롯 상태 (§13.3)</summary>
     public enum SlotState : byte
     {
-        /// <summary>사용 가능, $P+ 후보</summary>
-        Ready,
-
-        /// <summary>쿨타임 진행 중</summary>
-        Cooldown,
-
-        /// <summary>고위력 3회 소진</summary>
-        Exhausted,
-
-        /// <summary>조건 불충족 (예: 타워 파괴 후 타워 버프)</summary>
-        Disabled,
+        Ready = 0,
+        Disabled = 3,
+        Queued = 4,
+        InsufficientMana = 5,
     }
 
     /// <summary>매칭 상대 종류 (§22.1)</summary>

@@ -143,7 +143,7 @@ SKILLS = [
     (1, "S01", "연막", "Smoke", "Normal", "Column", "projectile", 5.0, 0, 0, "#94a3b8", "맵 밖에서 날아오는 연막탄 — 명중하면 상대 시야를 5초 동안 완전히 가린다"),
     (2, "S02", "독 장판", "PoisonField", "Normal", "Area", "area", 5.0, 3, 0, "#84cc16", "맵 밖에서 독병이 날아와 조준 지점에 3열을 가로지르는 독 장판 (머물수록 피해 증가)"),
     (3, "S03", "파이어볼", "Fireball", "Normal", "Area", "area", 5.0, 14, 0, "#f97316", "시전자 등 뒤 맵 밖에서 날아온 유성이 착탄 지점에 범위 폭발"),
-    (4, "S04", "화살 세례", "ArrowRain", "Normal", "Area", "area", 5.0, 8, 0, "#fbbf24", "맵 밖 양쪽에서 조준 지점 주변으로 화살 10발이 쏟아진다"),
+    (4, "S04", "화살 세례", "ArrowRain", "Normal", "Area", "area", 5.0, 8, 0, "#fbbf24", "양쪽에서 날아온 화살 8발이 조준점에 모인다"),
     (5, "S05", "토네이도", "Tornado", "Normal", "Column", "projectile", 5.0, 6, 0, "#67e8f9", "맵 밖에서 들어온 회오리가 레인을 따라 쓸고 지나가며 닿은 적 유닛을 밀어내고 피해"),
     (6, "S06", "번개", "Lightning", "Normal", "Area", "area", 5.0, 16, 0, "#a78bfa", "지정 위치의 세로로 긴 범위(한 레인)에 낙뢰 3번"),
     (7, "S07", "총난사", "Barrage", "Normal", "Column", "projectile", 5.0, 12, 0, "#ec4899", "열 전방 유닛부터 순차 연사 타격"),
@@ -153,10 +153,10 @@ SKILLS = [
     (11, "S11", "도끼 전사", "AxeWarrior", "Normal", "Summon", "summon", 8.0, 0, 0, "#dc2626", "하늘에서 떨어져 착지하는 체력 높은 근접 범위 공격 소환수"),
     (12, "S12", "드래곤", "Dragon", "Normal", "Summon", "summon", 8.0, 0, 0, "#818cf8", "맵 밖에서 날아 들어오는 공중 비행 원거리 화염 소환수"),
     (13, "S13", "터렛", "Turret", "Normal", "Structure", "install", 5.0, 0, 0, "#71717a", "적 유닛 요격용 고정 포탑 설치 (진영당 1기)"),
-    (101, "H01", "프리즈", "Freeze", "HighPower", "Global", "global", 20.0, 0, 0, "#38bdf8", "맵 둘레에서 얼음 혜성이 떨어져 적 전체 미니언 · 소환수 · 설치물 · 타워 7초간 정지 + 피해"),
-    (102, "H02", "레이저 빔", "LaserBeam", "HighPower", "Beam", "beam", 20.0, 30, 0, "#e879f9", "0.5초 예고선 후 4초간 유지되는 빔으로 열 전체 관통 타격 (유닛 및 끝의 플레이어)"),
+    (101, "H01", "프리즈", "Freeze", "HighPower", "Global", "global", 20.0, 0, 0, "#38bdf8", "서리가 퍼져 적 유닛과 타워를 6초간 정지시키고 피해를 준다"),
+    (102, "H02", "레이저 빔", "LaserBeam", "HighPower", "Beam", "beam", 20.0, 30, 0, "#e879f9", "0.7초 예고선 후 3.2초간 유지되는 빔으로 열 전체 관통 타격 (유닛 및 끝의 플레이어)"),
     (103, "H03", "흡혈", "Vampire", "HighPower", "Beam", "beam", 20.0, 12, 0, "#be123c", "조준 레인의 적 플레이어 HP를 흡수 (못 맞히면 레인의 유닛 · 설치물에서 흡수)"),
-    (104, "H04", "반사 결계", "ReflectBarrier", "HighPower", "Self", "buff", 20.0, 0, 0, "#2dd4bf", "9초간 상대 플레이어의 스킬 피해 무효화 및 100% 반사"),
+    (104, "H04", "반사 결계", "ReflectBarrier", "HighPower", "Self", "buff", 20.0, 0, 0, "#2dd4bf", "5.5초간 상대 플레이어의 스킬 피해를 막고 반사"),
     (105, "H05", "분노", "Rage", "HighPower", "Area", "area", 20.0, 0, 0, "#ef4444", "지정 위치에 3열 분노 장판 — 들어온 아군 유닛 공격력 · 공격 속도 · 이동 속도 · 방어력 대폭 증가"),
     (106, "H06", "소환탑", "SummonTower", "HighPower", "Structure", "install", 20.0, 0, 0, "#8b5cf6", "주기적으로 소형 근접 소환수를 생성하는 탑 설치"),
 ]
@@ -640,6 +640,7 @@ def init_db():
         """)
 
         # 예전 DB 파일에 새 컬럼 붙이기
+        ensure_column(c, "players", "tutorial_required", "INTEGER NOT NULL DEFAULT 0")
         ensure_column(c, "users", "google_sub", "TEXT DEFAULT ''")
         ensure_column(c, "users", "login_id", "TEXT DEFAULT ''")      # 이메일 대신 쓰는 로그인 아이디 (예: 1조)
         ensure_column(c, "users", "account_type", "TEXT DEFAULT ''")  # TEAM = 공식 팀 계정
@@ -762,7 +763,7 @@ def init_db():
                 uid = c.lastrowid
                 nick = login_id if not c.execute("SELECT id FROM players WHERE nickname = ?", (login_id,)).fetchone() \
                     else unique_nickname(c, login_id)
-                create_player(c, uid, nick)
+                create_player(c, uid, nick, tutorial_required=False)
             else:
                 uid = u["id"]
                 c.execute("UPDATE users SET login_id = ?, account_type = 'TEAM' WHERE id = ?", (login_id, uid))
@@ -1159,6 +1160,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                     "email": u["email"],
                     "role": u["role"],
                     "playerId": p["id"] if p else None,
+                    "tutorialRequired": bool(p and p["tutorial_required"]),
                     "nickname": p["nickname"] if p else ""
                 })
             return
@@ -1440,6 +1442,18 @@ class WowHttpHandler(BaseHTTPRequestHandler):
         path = parsed.path
         body = self.read_json_body()
 
+        if path == "/api/auth/tutorial/complete":
+            user = self.get_auth_user()
+            if not user:
+                return self.send_error_json(401, "인증이 유효하지 않습니다.")
+            with get_db() as conn:
+                p = self.me_player(conn, user)
+                if not p:
+                    return self.send_error_json(404, "플레이어를 찾을 수 없습니다.")
+                conn.execute("UPDATE players SET tutorial_required = 0 WHERE id = ?", (p["id"],))
+                conn.commit()
+            return self.send_json(200, {"message": "튜토리얼 완료"})
+
         # 1. 회원가입 (/api/auth/register)
         if path == "/api/auth/register":
             email = str(body.get("email", "")).strip().lower()
@@ -1477,6 +1491,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                     "email": email,
                     "role": "ROLE_USER",
                     "playerId": pid,
+                    "tutorialRequired": True,
                     "nickname": nickname
                 })
 
@@ -1515,6 +1530,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                     "email": user["email"],
                     "role": user["role"],
                     "playerId": p["id"] if p else None,
+                    "tutorialRequired": bool(p and p["tutorial_required"]),
                     "nickname": p["nickname"] if p else "",
                     "loginId": user["login_id"] or "",
                     "official": user["account_type"] == "TEAM"      # 공식 팀 계정 (1조 ~ 4조)
@@ -1537,7 +1553,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                 c.execute("INSERT INTO login_history (user_id, email, status) VALUES (?, ?, 'GUEST')", (uid, email))
                 conn.commit()
             return self.send_json(200, {"accessToken": generate_jwt(uid, email, "ROLE_USER"), "userId": uid, "email": email,
-                                        "role": "ROLE_USER", "playerId": pid, "nickname": nickname, "guest": True})
+                                        "role": "ROLE_USER", "playerId": pid, "nickname": nickname, "guest": True, "tutorialRequired": True})
 
         # 2-1. Google 로그인 (/api/auth/google) — 웹 UI 가 Google 팝업에서 받은 토큰을 서버가 Google 에 확인
         if path == "/api/auth/google":
@@ -1568,11 +1584,13 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                               (email, hash_password(uuid.uuid4().hex + uuid.uuid4().hex), info["sub"]))
                     uid = c.lastrowid
                     pid = create_player(c, uid, unique_nickname(c, info.get("name") or email.split("@")[0]))
-                nickname = c.execute("SELECT nickname FROM players WHERE id = ?", (pid,)).fetchone()["nickname"]
+                player = c.execute("SELECT nickname, tutorial_required FROM players WHERE id = ?", (pid,)).fetchone()
+                nickname = player["nickname"]
                 c.execute("INSERT INTO login_history (user_id, email, status) VALUES (?, ?, 'LOGIN_GOOGLE')", (uid, email))
                 conn.commit()
             return self.send_json(200, {"accessToken": generate_jwt(uid, email, role), "userId": uid, "email": email,
-                                        "role": role, "playerId": pid, "nickname": nickname})
+                                        "role": role, "playerId": pid, "nickname": nickname,
+                                        "tutorialRequired": bool(player["tutorial_required"])})
 
         # 2-2. 비밀번호 재설정 요청 (/api/auth/password-reset) — 메일 서버가 없으므로 관리자 콘솔 기록으로 남긴다
         if path == "/api/auth/password-reset":
@@ -2384,9 +2402,10 @@ class WowHttpHandler(BaseHTTPRequestHandler):
 # ─────────────────────────────────────────────────────────────────────────────
 # 도우미 함수 (요청 처리에서 공용)
 # ─────────────────────────────────────────────────────────────────────────────
-def create_player(c, uid, nickname):
+def create_player(c, uid, nickname, tutorial_required=True):
     """새 플레이어 + 기본 덱 + 환영 우편 (기획서 §23.1: 우편에 보상 · 재화 없음)"""
-    c.execute("INSERT INTO players (user_id, nickname, rating) VALUES (?, ?, ?)", (uid, nickname, NEW_PLAYER_RATING))
+    c.execute("INSERT INTO players (user_id, nickname, rating, tutorial_required) VALUES (?, ?, ?, ?)",
+              (uid, nickname, NEW_PLAYER_RATING, int(tutorial_required)))
     pid = c.lastrowid
     default_deck = json.dumps(["S01", "S02", "S03", "S04", "S05", "S09", "H01", "H02"])
     c.execute("INSERT INTO player_decks (player_id, skills) VALUES (?, ?)", (pid, default_deck))

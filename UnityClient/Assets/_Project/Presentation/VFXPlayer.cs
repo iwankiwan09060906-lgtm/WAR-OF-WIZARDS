@@ -49,7 +49,6 @@ namespace SpellboundVR.Presentation
         public float drainLineSeconds = 1f;
         [Tooltip("H03 흡혈 때 주변 밝기 (1 = 그대로)")]
         [Range(0f, 1f)] public float drainDarkness = 0.3f;
-        public Color freezeCoverColor = new Color(0.3f, 0.6f, 1f, 0.6f);
         [Tooltip("H01 얼음 덮개가 퍼지는 앞쪽 경계의 번짐 폭 (m)")]
         public float freezeEdgeSoftness = 4f;
         [Tooltip("S06 낙뢰 하나마다 둘레에 더 치는 번개 수 (표시 전용)")]
@@ -63,24 +62,34 @@ namespace SpellboundVR.Presentation
             public float End;
         }
 
-        [Tooltip("H02 레이저가 켜져 있는 동안 빔을 따라 번개(S06)가 치는 간격 (초, 표시 전용)")]
-        public float laserBoltInterval = 0.2f;
-
-        /// <summary>H02 빔을 따라 치는 번개 (표시 전용, 피해 없음)</summary>
-        private struct BeamBolts
+        private struct FallingArrow
         {
-            public Vector3 Center;
-            public Vector3 Dir;
-            public float HalfLength;
-            public float Next;
-            public float End;
+            public Vector3 From, To;
+            public float Start, Lands, Arc;
+            public TrailRenderer Trail;
         }
 
-        private readonly List<BeamBolts> _beamBolts = new List<BeamBolts>(4);
+        private ObjectPool _arrowRainPool;
+        private readonly List<FallingArrow> _fallingArrows = new List<FallingArrow>(72);
 
         [Tooltip("S03 파이어볼이 땅에 닿을 때 사방으로 튀는 총난사 불꽃 수")]
         public int fireballSparks = 10;
         private readonly List<Spark> _sparks = new List<Spark>(16);
+
+        private struct GroundRing
+        {
+            public LineRenderer Line;
+            public Color Color;
+            public float Start;
+            public float Duration;
+            public float From;
+            public float To;
+            public bool Warning;
+        }
+
+        private readonly List<GroundRing> _groundRings = new List<GroundRing>(16);
+        private ObjectPool _groundRingPool;
+        private ParticleSystem _spellSparks;
 
         /// <summary>날아오는 먹구름 (S06)</summary>
         private struct FlyingCloud
@@ -107,11 +116,7 @@ namespace SpellboundVR.Presentation
         private Light _sun;
         private float _sunIntensity = -1f;
         private Color _ambient;
-        /// <summary>H01 얼음 덮개 — 전장 모양대로 깐 판 (Spellbound/FreezeCover 셰이더가 반경만큼 부드럽게 드러낸다)</summary>
-        private Transform _freezeRoot;
-        /// <summary>얼음 판을 만든 때의 다인전 링</summary>
-        private int _freezeMask;
-        private Material _freezeMaterial;
+        private Vector3 _freezeOrigin;
         private float _freezeStart = -1f;
         private float _freezeEnd;
 
@@ -132,6 +137,8 @@ namespace SpellboundVR.Presentation
             _root = new GameObject("[VFX Pool]").transform;
             _root.SetParent(transform, false);
             _fallbackPool = new ObjectPool(CreateFallbackFx, _root, fallbackPrewarm, "FallbackFx");
+            _groundRingPool = new ObjectPool(CreateGroundRing, _root, 16, "SpellGroundRing");
+            _spellSparks = CreateSpellSparks();
             _session.Events.OnSpellFxLane += HandleSpellFx;
             _session.Events.OnHitFeedback += HandleHit;
             _session.Events.OnMatchEnded += HandleMatchEnded;
@@ -139,6 +146,7 @@ namespace SpellboundVR.Presentation
 
         private void OnDestroy()
         {
+            ArenaFloorArt.ClearFrost();
             if (_session == null) return;
             _session.Events.OnSpellFxLane -= HandleSpellFx;
             _session.Events.OnHitFeedback -= HandleHit;
@@ -219,22 +227,68 @@ namespace SpellboundVR.Presentation
             return Quaternion.LookRotation(arena.ToWorldDirection(dir), Vector3.up);
         }
 
-        /// <summary>스킬 · 부분별 크기 배율 (프리팹은 실제 크기로 만들었다 — 기획에서 키운 것만)</summary>
-        private static float PartScale(int spellId, VfxPart part)
+        private static bool EnhanceSpell(int spellId) =>
+            (spellId is >= SpellIds.S01_Smoke and <= SpellIds.S10_Focus && spellId != SpellIds.S09_TowerBuff) ||
+            spellId is >= SpellIds.H01_Freeze and <= SpellIds.H05_Rage;
+
+        /// <summary>모든 스킬 이펙트 크기 배율 (표시 전용 — 판정 범위는 그대로). 예고(Telegraph)는 실제 범위를 보여 주므로 제외</summary>
+        internal const float AllSkillFx = 1.4f;
+
+        internal static float PartScale(int spellId, VfxPart part)
         {
-            switch (spellId)
+            if (part == VfxPart.Telegraph) return 1f;
+            return BasePartScale(spellId, part) * AllSkillFx;
+        }
+
+        private static float BasePartScale(int spellId, VfxPart part)
+        {
+            if (!EnhanceSpell(spellId)) return 1f;
+            if (part == VfxPart.Impact)
             {
-                case SpellIds.S01_Smoke: return part == VfxPart.Impact ? 5f : 1f;
-                case SpellIds.S03_Fireball: return part == VfxPart.Impact ? 2f : 1f;
-                case SpellIds.S06_Lightning: return part == VfxPart.Impact ? 2f : 1f; // 먹구름(예고)은 FlyCloudIn 이 키운다
-                default: return 1f;
+                if (spellId == SpellIds.S01_Smoke) return 6f;
+                if (spellId == SpellIds.S03_Fireball) return 2.55f;
+                if (spellId == SpellIds.S06_Lightning) return 3.65f;
             }
+            if (part == VfxPart.Projectile)
+            {
+                if (spellId == SpellIds.S04_ArrowRain) return 1f;
+                if (spellId == SpellIds.S03_Fireball) return 1.25f;
+            }
+            return 1.4f;
         }
 
         private void HandleSpellFx(int spellId, VfxPart part, Vector3 position, int lane)
         {
             var def = _session.Catalog.Get(spellId);
-            if (def != null) PlayExtras(def, part, position, lane);
+            if (def != null && spellId == SpellIds.S04_ArrowRain)
+            {
+                Vector3 floor = new Vector3(position.x, _session.Arena.GroundY + 0.045f, position.z);
+                if (part == VfxPart.Telegraph)
+                {
+                    float spreadRadius = ArrowVolleyRoutine.Spread + def.Radius;
+                    float duration = def.OffMapFlightSeconds + (Mathf.CeilToInt(def.ShotCount / (float)ArrowVolleyRoutine.ArrowsPerWave) - 1) * def.ShotInterval;
+                    ScheduleArrowRain(def, floor);
+                    ShowGroundRing(floor, new Color(def.ThemeColor.r, def.ThemeColor.g, def.ThemeColor.b, 0.78f), spreadRadius, spreadRadius, duration, true);
+                    ShowGroundRing(floor + Vector3.up * 0.012f, new Color(0.56f, 1f, 0.78f, 0.58f), spreadRadius * 0.34f, spreadRadius * 0.94f, 0.55f);
+                    EmitSpellSparks(floor, def.ThemeColor, 20, 1.25f);
+                }
+                else if (part == VfxPart.Impact)
+                {
+                    ShowGroundRing(floor, new Color(0.59f, 1f, 0.81f, 0.95f), 0.15f, def.Radius * 1.22f, 0.4f);
+                    EmitSpellSparks(floor, def.ThemeColor, 8, 0.9f);
+                }
+                return;
+            }
+            if (def != null)
+            {
+                PlayExtras(def, part, position, lane);
+                if (EnhanceSpell(spellId))
+                {
+                    if (part == VfxPart.Cast) EmitSpellSparks(position, def.ThemeColor, 22, 1.4f);
+                    else if (part == VfxPart.Impact && spellId != SpellIds.S07_Gatling)
+                        EmitSpellSparks(position, def.ThemeColor, spellId == SpellIds.S06_Lightning ? 10 : 18, 1.55f);
+                }
+            }
             Color color = def != null ? def.ThemeColor : Color.white;
             color.a = 0.8f;
             var arena = _session.Arena;
@@ -245,7 +299,8 @@ namespace SpellboundVR.Presentation
                 var inst = GetPool(prefab).Get(position, rotation);
                 Vector3 scale = prefab.transform.localScale;
                 if (spellId == SpellIds.H02_Laser && (part == VfxPart.Field || part == VfxPart.Telegraph))
-                    scale = new Vector3(scale.x, scale.y, scale.z * arena.GetLane(Team.Home, lane).Length);
+                    scale = new Vector3(scale.x * Mathf.Min(def.Radius, arena.LaneHalfWidth) / 1.2f,
+                                        scale.y, scale.z * arena.GetLane(Team.Home, lane).Length);
                 // 띠 장판은 3열 폭으로 제작 → 개인전은 레인 폭으로 줄인다
                 if ((def.Behavior == SpellBehaviorType.PoisonField || def.Behavior == SpellBehaviorType.RageField) && (part == VfxPart.Field || part == VfxPart.Impact))
                     scale.x *= arena.BandHalfWidth / (arena.ColumnSpacing * 1.5f);
@@ -255,7 +310,12 @@ namespace SpellboundVR.Presentation
                     scale.z *= Mathf.Max(1f, def.FieldHalfDepth / 2.5f);
                     scale.y *= 2f;
                 }
-                scale *= PartScale(spellId, part);
+                float emphasis = PartScale(spellId, part);
+                bool laneSized = (spellId == SpellIds.H02_Laser && (part == VfxPart.Field || part == VfxPart.Telegraph)) ||
+                                 ((def.Behavior == SpellBehaviorType.PoisonField || def.Behavior == SpellBehaviorType.RageField) &&
+                                  (part == VfxPart.Field || part == VfxPart.Impact));
+                if (laneSized) scale.y *= emphasis;
+                else scale *= emphasis;
                 inst.transform.localScale = scale;
                 RestartParticles(inst);
                 if (spellId == SpellIds.S06_Lightning && part == VfxPart.Telegraph) FlyCloudIn(inst, prefab, position);
@@ -318,28 +378,29 @@ namespace SpellboundVR.Presentation
         {
             var go = _fallbackPool.Get(position, Quaternion.identity);
             var anim = go.GetComponent<FallbackFxAnimator>();
+            float size = def != null ? PartScale(def.SpellId, part) : 1f;
             switch (part)
             {
                 case VfxPart.Cast:
-                    anim.Play(color, position, position, 0.2f, 0.7f, 0.3f, false);
+                    anim.Play(color, position, position, 0.2f * size, 0.7f * size, 0.3f, false);
                     break;
                 case VfxPart.Projectile:
-                    anim.Play(color, position + Vector3.up * 7f, position, 0.6f, 0.9f, 0.25f, false);
+                    anim.Play(color, position + Vector3.up * 7f, position, 0.6f * size, 0.9f * size, 0.25f, false);
                     break;
                 case VfxPart.Impact:
                     float r = radius > 0f ? radius : 0.35f;
-                    anim.Play(color, position, position, r * 0.5f, r * 2f, 0.45f, false);
+                    anim.Play(color, position, position, r * 0.5f * size, r * 2f * size, 0.45f, false);
                     break;
                 case VfxPart.Loop:
                 case VfxPart.Field:
                     float life = def != null && def.EffectDuration > 0f ? def.EffectDuration : 3f;
                     var c = color;
                     c.a = 0.35f;
-                    anim.Play(c, position, position, 1.6f, 1.8f, life, true);
+                    anim.Play(c, position, position, 1.6f * size, 1.8f * size, life, true);
                     _timed.Add(new TimedFx { Instance = go, ReleaseTime = Time.time + life, IsLoop = true, SpellId = def != null ? def.SpellId : 0 });
                     break;
                 default:
-                    anim.Play(color, position, position, 0.3f, 0.6f, 0.4f, false);
+                    anim.Play(color, position, position, 0.3f * size, 0.6f * size, 0.4f, false);
                     break;
             }
         }
@@ -348,9 +409,7 @@ namespace SpellboundVR.Presentation
         {
             if (!_pools.TryGetValue(prefab.name, out var pool))
             {
-                // 한 번에 여러 개 나오는 것: H01 프리즈 장판 15칸 · 화살 착탄 10발 · 총난사 15발
-                int prewarm = prefab.name.StartsWith("VFX_H01_Freeze_Field") ? 16
-                            : prefab.name.Contains("Gatling_Impact") ? 24
+                int prewarm = prefab.name.Contains("Gatling_Impact") ? 24
                             : prefab.name.Contains("Lightning_Impact") ? 36
                             : prefab.name.Contains("ArrowRain_Impact") ? 12
                             : prefab.name.Contains("Tornado_Field") || prefab.name.Contains("Rage_Field") ? 4
@@ -374,14 +433,18 @@ namespace SpellboundVR.Presentation
                 if (_timed[i].Instance != null) _timed[i].Instance.SetActive(false);
             _timed.Clear();
             _clouds.Clear();
-            _beamBolts.Clear();
+            _arrowRainPool?.ReleaseAll();
+            _fallingArrows.Clear();
+            _spellSparks.Clear();
+            _groundRingPool.ReleaseAll();
+            _groundRings.Clear();
             for (int i = 0; i < _sparks.Count; i++) if (_sparks[i].Go != null) _sparks[i].Go.SetActive(false);
             _sparks.Clear();
             for (int i = 0; i < _drainLines.Count; i++) _drainLines[i].Line.gameObject.SetActive(false);
             _drainLines.Clear();
             _darkUntil = -1f;
             _freezeStart = -1f;
-            if (_freezeRoot != null) _freezeRoot.gameObject.SetActive(false);
+            ArenaFloorArt.ClearFrost();
         }
 
         /// <summary>
@@ -410,12 +473,7 @@ namespace SpellboundVR.Presentation
                     StartFreezeCover(def, position);
                     break;
                 case SpellIds.H02_Laser when part == VfxPart.Field:
-                    LaserCore(def, position, lane);
-                    _beamBolts.Add(new BeamBolts
-                    {
-                        Center = position, Dir = FacingFor(VfxPart.Field, position, lane) * Vector3.forward,
-                        HalfLength = _session.Arena.GetLane(Team.Home, lane).Length * 0.5f, Next = Time.time, End = Time.time + def.EffectDuration,
-                    });
+                    PlayBeamSeals(def, position, lane);
                     break;
                 case SpellIds.H03_Drain when part == VfxPart.Telegraph:
                     _drainOrigin = position;
@@ -429,19 +487,22 @@ namespace SpellboundVR.Presentation
                     break;
                 case SpellIds.S03_Fireball when part == VfxPart.Impact:
                     SplashSparks(position);
+                    var floor = new Vector3(position.x, _session.Arena.GroundY + 0.035f, position.z);
+                    ShowGroundRing(floor, new Color(1f, 0.74f, 0.3f, 0.96f), 0.3f, def.Radius * 3.35f, 0.78f);
+                    ShowGroundRing(floor + Vector3.up * 0.015f, new Color(1f, 0.28f, 0.08f, 0.8f), 0.3f, def.Radius * 2.4f, 0.58f);
                     break;
             }
         }
 
-        /// <summary>S06 먹구름: 맵 밖 사방(번개 자리에서 바깥 방향)에서 날아와 자리 잡는다 — 크기 2배, 더 높이</summary>
+        /// <summary>S06 storm clouds fly into their positions from outside the field.</summary>
         private void FlyCloudIn(GameObject inst, GameObject prefab, Vector3 position)
         {
             var cloud = inst.transform.Find("StormCloud");
             var original = prefab.transform.Find("StormCloud");
             if (cloud == null || original == null) return;
-            cloud.localScale = original.localScale * 2f; // 풀에서 재사용 — 프리팹 값 기준으로
+            cloud.localScale = original.localScale * 3.65f; // 풀에서 재사용 — 프리팹 값 기준으로
             Vector3 to = original.localPosition;
-            to.y *= 2f;
+            to.y *= 2.5f;
             Vector3 center = _session.Arena.ToWorld(_session.Arena.Center);
             Vector3 outward = position - center;
             outward.y = 0f;
@@ -462,7 +523,7 @@ namespace SpellboundVR.Presentation
                 float angle = (i + Random.Range(-0.3f, 0.3f)) / fireballSparks * Mathf.PI * 2f;
                 Vector3 v = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Random.Range(6f, 10f) + Vector3.up * Random.Range(4f, 7f);
                 var go = GetPool(prefab).Get(new Vector3(position.x, ground + 0.5f, position.z), Quaternion.LookRotation(v));
-                go.transform.localScale = prefab.transform.localScale * 2f;
+                go.transform.localScale = prefab.transform.localScale * (2f * AllSkillFx);
                 RestartParticles(go);
                 var trail = go.GetComponentInChildren<TrailRenderer>();
                 if (trail != null) trail.Clear();
@@ -482,22 +543,69 @@ namespace SpellboundVR.Presentation
             }
         }
 
-        /// <summary>H02: 빔 가운데 진한 심 (겉은 기존 빔 프리팹이 덮는다)</summary>
-        private void LaserCore(SpellDefinition def, Vector3 position, int lane)
+        private void PlayBeamSeals(SpellDefinition def, Vector3 center, int lane)
         {
-            float length = _session.Arena.GetLane(Team.Home, lane).Length;
-            var rotation = FacingFor(VfxPart.Field, position, lane) * Quaternion.Euler(90f, 0f, 0f); // 원기둥 축(Y)을 빔 방향으로
-            Beam(position, rotation, 0.32f, length, new Color(0.92f, 0.99f, 1f, 1f), def.EffectDuration);
-            Beam(position, rotation, 0.6f, length, new Color(0.45f, 0.9f, 1f, 0.55f), def.EffectDuration);
+            var arena = _session.Arena;
+            float halfLength = arena.GetLane(Team.Home, lane).Length * 0.5f;
+            var rotation = FacingFor(VfxPart.Field, center, lane);
+            Vector3 offset = rotation * Vector3.forward * (halfLength * 0.91f);
+            center.y = arena.GroundY + 0.06f;
+            PlayScaled("VFX_S10_Focus_Loop", center - offset, rotation, def.EffectDuration, 1.25f * AllSkillFx);
+            PlayScaled("VFX_S10_Focus_Loop", center + offset, rotation, def.EffectDuration, 1.25f * AllSkillFx);
         }
 
-        private void Beam(Vector3 position, Quaternion rotation, float diameter, float length, Color color, float life)
+        private void ScheduleArrowRain(SpellDefinition def, Vector3 center)
         {
-            var go = FallbackVisuals.Primitive(PrimitiveType.Cylinder, "LaserCore", FallbackVisuals.Transparent(color));
-            go.transform.SetParent(_root, false);
-            go.transform.SetPositionAndRotation(position, rotation);
-            go.transform.localScale = new Vector3(diameter, length * 0.5f, diameter);
-            Destroy(go, Mathf.Max(0.1f, life));
+            const int arrowsPerShot = 3;
+            int arrowsPerWave = ArrowVolleyRoutine.ArrowsPerWave * arrowsPerShot;
+            float flight = Mathf.Max(0.35f, def.OffMapFlightSeconds);
+            float now = Time.time;
+            _arrowRainPool ??= new ObjectPool(BattleSpellArt.CreateArrow, _root, 36, "FallingArrow");
+            for (int i = 0; i < def.ShotCount * arrowsPerShot; i++)
+            {
+                int wave = i / arrowsPerWave;
+                int arrowInWave = i % arrowsPerWave;
+                float angle = (arrowInWave / (float)arrowsPerWave + wave * 0.061f) * 2f * Mathf.PI;
+                var radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                float distance = Random.Range(10f, 16f);
+                var target = center + radial * Random.Range(0.1f, 1.55f);
+                float start = now + wave * def.ShotInterval + arrowInWave * def.ShotInterval * 0.43f / arrowsPerWave;
+                _fallingArrows.Add(new FallingArrow
+                {
+                    From = center + radial * distance + Vector3.up * Random.Range(17f, 23f),
+                    To = target, Start = start, Lands = start + flight, Arc = Random.Range(1.1f, 3.4f),
+                });
+            }
+        }
+
+        private void UpdateArrowRain(float now)
+        {
+            for (int i = _fallingArrows.Count - 1; i >= 0; i--)
+            {
+                var arrow = _fallingArrows[i];
+                if (now < arrow.Start) continue;
+                if (now >= arrow.Lands + 0.22f)
+                {
+                    if (arrow.Trail != null) _arrowRainPool.Release(arrow.Trail.gameObject);
+                    _fallingArrows.RemoveAt(i);
+                    continue;
+                }
+
+                float t = Mathf.Clamp01((now - arrow.Start) / (arrow.Lands - arrow.Start));
+                Vector3 position = Vector3.Lerp(arrow.From, arrow.To, t) + Vector3.up * (arrow.Arc * 4f * t * (1f - t));
+                Vector3 velocity = arrow.To - arrow.From + Vector3.up * (arrow.Arc * 4f * (1f - 2f * t));
+                var rotation = Quaternion.LookRotation(velocity);
+                if (arrow.Trail == null)
+                {
+                    var instance = _arrowRainPool.Get(position, rotation);
+                    arrow.Trail = instance.GetComponent<TrailRenderer>();
+                    arrow.Trail.Clear();
+                    arrow.Trail.emitting = true;
+                    _fallingArrows[i] = arrow;
+                }
+                arrow.Trail.transform.SetPositionAndRotation(position, rotation);
+                if (t >= 1f && arrow.Trail.emitting) arrow.Trail.emitting = false;
+            }
         }
 
         /// <summary>H03: 시전자에서 대상까지 가는 흡혈 선</summary>
@@ -520,7 +628,7 @@ namespace SpellboundVR.Presentation
                 _linePool.Add(line);
             }
             line.gameObject.SetActive(true);
-            line.widthMultiplier = 0.06f;
+            line.widthMultiplier = 0.16f;
             line.startColor = new Color(1f, 0.15f, 0.25f, 0.95f);
             line.endColor = new Color(0.6f, 0f, 0.1f, 0.95f);
             line.SetPosition(0, _drainOrigin);
@@ -528,63 +636,129 @@ namespace SpellboundVR.Presentation
             _drainLines.Add(new DrainLine { Line = line, End = Time.time + drainLineSeconds });
         }
 
-        /// <summary>H01: 시전자 자리에서 얼음 물결과 같은 속도로 전장(레인 · 발판 자리) 위로만 퍼진다 — 낭떠러지 쪽은 덮지 않는다</summary>
         private void StartFreezeCover(SpellDefinition def, Vector3 position)
         {
-            if (_freezeRoot != null && _freezeMask != _session.Arena.RingMask)
-            {
-                Destroy(_freezeRoot.gameObject); // 다인전: 전장이 다시 짜였으면 지금 레인으로
-                _freezeRoot = null;
-            }
-            if (_freezeRoot == null) BuildFreezeCover();
-            _freezeStart = Time.time;
+            float now = Time.time;
             float spread = _session.Arena.FieldLength * 1.5f / FreezeWave.Speed;
-            _freezeEnd = Time.time + spread + def.EffectDuration;
-            _freezeMaterial.SetVector("_Origin", position);
-            _freezeMaterial.SetFloat("_Radius", 0f);
-            _freezeRoot.gameObject.SetActive(true);
+            if (_freezeStart < 0f)
+            {
+                _freezeStart = now;
+                _freezeOrigin = position;
+            }
+            _freezeEnd = Mathf.Max(_freezeEnd, now + spread + def.EffectDuration);
         }
 
-        /// <summary>레인마다 판 하나 (1:1 은 3열이 이어져 전장 한 판), 개인전은 발판 자리도. 셰이더가 없으면 반경 없이 바로 덮는다</summary>
-        private void BuildFreezeCover()
+        private ParticleSystem CreateSpellSparks()
         {
-            var arena = _session.Arena;
-            var shader = Shader.Find("Spellbound/FreezeCover");
-            _freezeMaterial = shader != null ? new Material(shader) : new Material(FallbackVisuals.Transparent(Color.white));
-            _freezeMaterial.name = "FreezeCover";
-            _freezeMaterial.SetFloat("_Softness", freezeEdgeSoftness);
-            _freezeRoot = new GameObject("FreezeCover").transform;
-            _freezeRoot.SetParent(_root, false);
-            float width = arena.DuelLike ? arena.ColumnSpacing : arena.LaneHalfWidth * 2f + 1f;
-            _freezeMask = arena.RingMask;
-            for (int lane = 0; lane < arena.LaneCount; lane++)
+            var go = new GameObject("SpellSparks");
+            go.SetActive(false);
+            go.transform.SetParent(_root, false);
+            var sparks = go.AddComponent<ParticleSystem>();
+            var main = sparks.main;
+            main.playOnAwake = false;
+            main.loop = true;
+            main.maxParticles = 640;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 0.6f;
+            var emission = sparks.emission;
+            emission.enabled = false;
+            var shape = sparks.shape;
+            shape.enabled = false;
+
+            var fade = sparks.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.9f, 0.28f), new GradientAlphaKey(0f, 1f) });
+            fade.color = new ParticleSystem.MinMaxGradient(gradient);
+            var renderer = sparks.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = FallbackVisuals.Transparent(Color.white);
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.velocityScale = 0.14f;
+            renderer.lengthScale = 1.6f;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            go.SetActive(true);
+            sparks.Play();
+            return sparks;
+        }
+
+        private void EmitSpellSparks(Vector3 position, Color color, int count, float scale)
+        {
+            for (int i = 0; i < count; i++)
             {
-                if (!arena.LaneInUse(lane, false)) continue; // 다인전: 지금 링의 변만 (대각선은 바닥이 없다)
-                var frame = arena.GetLane(Team.Home, lane);
-                FreezeSheet(frame.Point(frame.Length * 0.5f), Mathf.Atan2(frame.Dir.x, frame.Dir.y) * Mathf.Rad2Deg, width, frame.Length);
-            }
-            if (arena.IsDuel) return;
-            for (int t = 0; t < arena.TeamCount; t++)
-            {
-                var team = (Team)t;
-                if (!arena.HasTeam(team)) continue;
-                Vector2 fwd = arena.SeatForward(team);
-                FreezeSheet(arena.BasePosition(team) + fwd * (arena.NexusDepth * 0.5f), Mathf.Atan2(fwd.x, fwd.y) * Mathf.Rad2Deg,
-                            arena.ColumnSpacing * 3f + 3f, arena.NexusDepth + arena.ColumnSpacing + 4f);
+                float angle = (i + Random.value * 0.7f) * 2f * Mathf.PI / count;
+                Vector3 direction = new Vector3(Mathf.Cos(angle), Random.Range(0.3f, 0.95f), Mathf.Sin(angle));
+                var spark = new ParticleSystem.EmitParams
+                {
+                    position = position + direction * 0.12f,
+                    velocity = direction * (Random.Range(2.1f, 4.6f) * scale),
+                    startSize = Random.Range(0.065f, 0.14f) * scale,
+                    startLifetime = Random.Range(0.26f, 0.62f),
+                    startColor = Color.Lerp(color, Color.white, Random.Range(0.15f, 0.8f)),
+                };
+                _spellSparks.Emit(spark, 1);
             }
         }
 
-        private void FreezeSheet(Vector2 at, float yaw, float width, float length)
+        private static GameObject CreateGroundRing()
         {
-            var arena = _session.Arena;
-            var sheet = FallbackVisuals.Primitive(PrimitiveType.Quad, "Ice", _freezeMaterial).transform;
-            sheet.SetParent(_freezeRoot, false);
-            sheet.SetPositionAndRotation(arena.ToWorld(at, 0.07f), Quaternion.Euler(90f, yaw + arena.FacingRotation(Team.Home).eulerAngles.y, 0f));
-            sheet.localScale = new Vector3(width, length, 1f);
+            const int segments = 56;
+            var go = new GameObject("GroundRing");
+            var line = go.AddComponent<LineRenderer>();
+            line.sharedMaterial = FallbackVisuals.Transparent(Color.white);
+            line.loop = true;
+            line.useWorldSpace = false;
+            line.alignment = LineAlignment.TransformZ;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.positionCount = segments;
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                line.SetPosition(i, new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f));
+            }
+            return go;
+        }
+
+        private void ShowGroundRing(Vector3 position, Color color, float from, float to, float seconds, bool warning = false)
+        {
+            if (seconds <= 0f) return;
+            var instance = _groundRingPool.Get(position, Quaternion.Euler(90f, 0f, 0f));
+            var line = instance.GetComponent<LineRenderer>();
+            line.startColor = line.endColor = color;
+            line.widthMultiplier = warning ? 0.09f : 0.13f;
+            instance.transform.localScale = Vector3.one * from;
+            _groundRings.Add(new GroundRing
+            {
+                Line = line, Color = color, Start = Time.time, Duration = seconds,
+                From = from, To = to, Warning = warning,
+            });
+        }
+
+        private void UpdateGroundRings(float now)
+        {
+            for (int i = _groundRings.Count - 1; i >= 0; i--)
+            {
+                var ring = _groundRings[i];
+                float t = (now - ring.Start) / ring.Duration;
+                if (t >= 1f)
+                {
+                    _groundRingPool.Release(ring.Line.gameObject);
+                    _groundRings.RemoveAt(i);
+                    continue;
+                }
+                var color = ring.Color;
+                color.a *= ring.Warning ? 0.72f + 0.28f * Mathf.Cos(t * Mathf.PI * 8f) : 1f - t;
+                ring.Line.startColor = ring.Line.endColor = color;
+                ring.Line.transform.localScale = Vector3.one * Mathf.Lerp(ring.From, ring.To, t * (2f - t));
+            }
         }
 
         private void UpdateExtras(float now)
         {
+            UpdateGroundRings(now);
+            UpdateArrowRain(now);
             for (int i = _clouds.Count - 1; i >= 0; i--)
             {
                 var c = _clouds[i];
@@ -604,24 +778,10 @@ namespace SpellboundVR.Presentation
                     _drainLines.RemoveAt(i);
                     continue;
                 }
-                d.Line.widthMultiplier = 0.06f * Mathf.Clamp01(left / 0.25f); // 끝날 때 가늘어지며 사라진다
+                d.Line.widthMultiplier = 0.16f * Mathf.Clamp01(left / 0.25f); // 끝날 때 가늘어지며 사라진다
             }
 
             UpdateDarkness(now);
-
-            for (int i = _beamBolts.Count - 1; i >= 0; i--)
-            {
-                var b = _beamBolts[i];
-                if (now >= b.End) { _beamBolts.RemoveAt(i); continue; }
-                while (b.Next <= now)
-                {
-                    b.Next += Mathf.Max(0.05f, laserBoltInterval);
-                    Vector3 at = b.Center + b.Dir * Random.Range(-b.HalfLength, b.HalfLength);
-                    at.y = _session.Arena.GroundY;
-                    PlayScaled("VFX_S06_Lightning_Impact", at, Quaternion.LookRotation(b.Dir), 1f, PartScale(SpellIds.S06_Lightning, VfxPart.Impact));
-                }
-                _beamBolts[i] = b;
-            }
 
             float dt = Time.deltaTime;
             for (int i = _sparks.Count - 1; i >= 0; i--)
@@ -638,18 +798,12 @@ namespace SpellboundVR.Presentation
                 _sparks[i] = sp;
             }
 
-            if (_freezeStart >= 0f && _freezeRoot != null)
+            if (_freezeStart >= 0f)
             {
-                // 경계가 물결보다 번짐 폭만큼 앞서 가야 얼어붙는 순간 이미 파랗다
-                _freezeMaterial.SetFloat("_Radius", (now - _freezeStart) * FreezeWave.Speed + freezeEdgeSoftness);
-                var col = freezeCoverColor;
-                col.a *= Mathf.Clamp01(_freezeEnd - now); // 마지막 1초에 녹는다
-                _freezeMaterial.color = col;
-                if (now >= _freezeEnd)
-                {
-                    _freezeStart = -1f;
-                    _freezeRoot.gameObject.SetActive(false);
-                }
+                float radius = (now - _freezeStart) * FreezeWave.Speed + freezeEdgeSoftness;
+                float opacity = Mathf.Clamp01(_freezeEnd - now);
+                ArenaFloorArt.SetFrost(_freezeOrigin, radius, freezeEdgeSoftness, opacity);
+                if (now >= _freezeEnd) _freezeStart = -1f;
             }
         }
 

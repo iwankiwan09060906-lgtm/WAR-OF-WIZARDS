@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Minion_AxeOrc
   m_EditorClassIdentifier: Assembly-CSharp::SpellboundVR.Combat.MinionDefinition
   Kind: 3
-  MaxHp: 1100
-  Damage: 65
+  MaxHp: 850
+  Damage: 58
   AttackInterval: 1.6
   AttackRange: 1.5
-  MoveSpeed: 1.5
+  MoveSpeed: 1.65
   DetectRange: 7
   BodyRadius: 0.8
   StructureDamageMultiplier: 1.5
@@ -27,6 +27,6 @@ MonoBehaviour:
   IsSummon: 1
   SplashRadius: 2.4
   FlightHeight: 0
-  Lifetime: 40
+  Lifetime: 36
   SpawnInterval: 0
   SpawnKind: 5

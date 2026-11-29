@@ -13,10 +13,8 @@ namespace SpellboundVR.Combat
     {
         public int SpellId;
         public SlotState State;
-        public float CooldownEndTime;
-        public float CooldownDuration;
-        public int HighPowerUsesLeft;
-        public bool IsHighPower;
+        public byte RotationIndex;
+        public byte ManaCost;
     }
 
     public sealed class PlayerState
@@ -24,6 +22,12 @@ namespace SpellboundVR.Combat
         public readonly Team Team;
         public readonly int Id;
         public readonly SlotRuntime[] Slots = new SlotRuntime[DeckData.SlotCount];
+
+        public const int MaxMana = 10;
+        public const int StartingMana = 5;
+        public const float ManaPerSecond = 1f / 3f;
+        public const int HandSize = 4;
+        public float Mana;
 
         public bool Present;
         public bool IsBot;
@@ -67,6 +71,7 @@ namespace SpellboundVR.Combat
         {
             MaxHp = maxHp;
             Hp = maxHp;
+            Mana = StartingMana;
             WorldColumn = 1;
             Accuracy = baseAccuracy;
             FocusBonus = 1f;

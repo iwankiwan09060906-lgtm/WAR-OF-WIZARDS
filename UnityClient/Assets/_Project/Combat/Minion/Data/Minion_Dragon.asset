@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Minion_Dragon
   m_EditorClassIdentifier: Assembly-CSharp::SpellboundVR.Combat.MinionDefinition
   Kind: 4
-  MaxHp: 450
-  Damage: 45
-  AttackInterval: 2
+  MaxHp: 500
+  Damage: 42
+  AttackInterval: 2.15
   AttackRange: 6
-  MoveSpeed: 1.8
+  MoveSpeed: 2
   DetectRange: 9
   BodyRadius: 0.8
   StructureDamageMultiplier: 1
@@ -27,6 +27,6 @@ MonoBehaviour:
   IsSummon: 1
   SplashRadius: 1.5
   FlightHeight: 3.5
-  Lifetime: 40
+  Lifetime: 34
   SpawnInterval: 0
   SpawnKind: 5

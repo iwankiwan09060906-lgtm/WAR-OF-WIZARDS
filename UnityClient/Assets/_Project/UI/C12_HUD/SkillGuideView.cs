@@ -10,6 +10,7 @@ using SpellboundVR.Core;
 using SpellboundVR.Deck;
 using SpellboundVR.Input;
 using SpellboundVR.Spells;
+using SpellboundVR.Utils;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -177,6 +178,12 @@ namespace SpellboundVR.UI
             fwd.y = 0f;
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
             fwd.Normalize();
+            if (_input is KeyboardInput keyboard && _head.TryGetComponent<Camera>(out var camera))
+            {
+                _root.position = camera.ViewportToWorldPoint(new Vector3(0.5f, 0.58f, keyboard.drawDisplayDistance + 0.17f));
+                _root.rotation = camera.transform.rotation;
+                return;
+            }
             _root.position = _head.position + fwd * distance + Vector3.down * drop;
             _root.rotation = Quaternion.LookRotation(fwd, Vector3.up);
         }
@@ -184,7 +191,7 @@ namespace SpellboundVR.UI
         /// <summary>핀치 시작 — 스킬창 카드를 가리키고 있으면 가이드를 열고(같은 카드면 닫고) 그리기를 시작하지 않는다</summary>
         private bool HandlePinch()
         {
-            if (!cardPicking || _hud == null || _input == null) return false;
+            if (!cardPicking || _hud == null || _input == null || _session.Events.Latest?.Phase != Network.MatchPhase.Playing) return false;
             int spellId;
             if (_input is KeyboardInput)
             {
@@ -197,11 +204,16 @@ namespace SpellboundVR.UI
                 if (_hoverSlot < 0) return false;
                 spellId = _hoverSpell;
             }
+            ToggleGuide(spellId);
+            return true;
+        }
+
+        private void ToggleGuide(int spellId)
+        {
             _idleSince = Time.time;
             if (Visible && _shownSpell == spellId) Hide();
             else Show(spellId);
             Audio.SoundManager.Play("SFX_UIClick", Audio.SoundVolume.Flow, null, 0f);
-            return true;
         }
 
         private void HandleRecognized(Spells.SpellDefinition def, int slot)
@@ -219,6 +231,11 @@ namespace SpellboundVR.UI
             // 앱 시작 직후엔 헤드셋 위치가 아직 안 잡혀 있고 리그가 자리로 순간이동한다 — 그동안은 계속 눈앞으로 다시 놓는다 (연습 첫 스킬)
             if (Visible && (Time.timeSinceLevelLoad < 4f || Time.time < _settleUntil)) PlaceInFront();
             if (_hideAt > 0f && Visible && Time.time > _hideAt) Hide();
+            if (_hud != null && _hud.Desktop && !(_input is KeyboardInput) && _head != null &&
+                cardPicking && _session.Events.Latest?.Phase == Network.MatchPhase.Playing && !_input.IsDrawing &&
+                KeyInput.MouseDown(0) && _head.TryGetComponent<Camera>(out var camera) &&
+                _hud.TryGetSlotOnRay(camera.ScreenPointToRay(KeyInput.MousePosition()), out _, out int spell))
+                ToggleGuide(spell);
             UpdatePointer();
             UpdateIdleGuide();
         }
@@ -233,7 +250,7 @@ namespace SpellboundVR.UI
         /// <summary>Quest 스킬창 포인터 — 눈 → 검지 끝 방향이 스킬창에 닿는 곳 (손이 안 보이면 시선), 가장 가까운 카드를 키운다</summary>
         private void UpdatePointer()
         {
-            if (_input == null || _input is KeyboardInput) return;
+            if (_input == null || (_hud != null && _hud.Desktop)) return;
             if (_input.IsDrawing) return; // 핀치로 손가락을 모으는 동안은 직전 카드 그대로 (핀치가 그 카드를 고른다)
             int slot = -1, spell = 0;
             Vector2 local = default;
@@ -274,7 +291,7 @@ namespace SpellboundVR.UI
         /// <summary>아무 동작 없이 idleGuideSeconds 가 지나면 스킬창 카드 하나의 가이드를 띄운다 (무엇을 그릴지 모르는 첫 관람객)</summary>
         private void UpdateIdleGuide()
         {
-            bool busy = !cardPicking || idleGuideSeconds <= 0f || Visible || _session == null || _input == null || _input.IsDrawing ||
+            bool busy = !cardPicking || _session?.Events.Latest?.Phase != Network.MatchPhase.Playing || idleGuideSeconds <= 0f || Visible || _session == null || _input == null || _input.IsDrawing ||
                         (_cast != null && (!_cast.enabled || _cast.State != CastState.Idle));
             if (busy || Time.time - _idleSince < idleGuideSeconds)
             {
@@ -286,7 +303,7 @@ namespace SpellboundVR.UI
             for (int i = 0; i < DeckData.SlotCount; i++)
             {
                 int id = _session.LocalDeck[i];
-                if (id > 0 && Random.Range(0, ++count) == 0) pick = id; // 빈 슬롯을 뺀 카드 중 고르게 하나
+                if (id > 0 && _hud != null && _hud.IsInHand(i) && Random.Range(0, ++count) == 0) pick = id; // 빈 슬롯을 뺀 카드 중 고르게 하나
             }
             if (pick > 0) Show(pick);
         }

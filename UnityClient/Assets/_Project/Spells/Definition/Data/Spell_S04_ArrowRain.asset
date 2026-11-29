@@ -15,31 +15,31 @@ MonoBehaviour:
   SpellId: 4
   DisplayName: Arrow Rain
   VfxName: ArrowRain
-  ThemeColor: {r: 0.85, g: 0.75, b: 0.5, a: 1}
+  ThemeColor: {r: 0.33, g: 1, b: 0.71, a: 1}
   Tier: 0
   Targeting: 1
   Executor: 1
   Behavior: 7
   FocusCategory: 0
   Dodgeable: 0
-  BaseDamage: 32
-  Radius: 1.2
+  BaseDamage: 27
+  Radius: 1.45
   MaxDepth: 1
   ProjectileSpeed: 22
-  ShotCount: 10
-  ShotInterval: 0.05
-  ArcHeight: 7
+  ShotCount: 12
+  ShotInterval: 0.28
+  ArcHeight: 2
   TelegraphDelay: 0
-  OffMap: 2
-  OffMapDistance: 20
-  OffMapHeight: 12
+  OffMap: 3
+  OffMapDistance: 5
+  OffMapHeight: 28
   OffMapArrivalHeight: 0
-  OffMapFlightSeconds: 1
+  OffMapFlightSeconds: 0.85
   OffMapVisualScale: 1
   TickInterval: 0.5
   TickDamageRamp: 0
   MaxTickDamage: 0
-  FieldHalfDepth: 3
+  FieldHalfDepth: 0
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: 

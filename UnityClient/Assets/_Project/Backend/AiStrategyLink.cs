@@ -91,7 +91,7 @@ namespace SpellboundVR.Backend
         }
 
         private static AiStrategyLink _instance;
-        private readonly TeamState[] _teams = { new TeamState(), new TeamState(), new TeamState(), new TeamState() };
+        private readonly TeamState[] _teams = new TeamState[TeamUtil.TeamCount];
         private readonly string _session = Guid.NewGuid().ToString("N").Substring(0, 8);
         private string _serverKey = DefaultServerKey;
         private int _failures;
@@ -112,6 +112,7 @@ namespace SpellboundVR.Backend
 
         private void Awake()
         {
+            for (int i = 0; i < _teams.Length; i++) _teams[i] = new TeamState();
             string key = ArgValue("-wowServerKey");
             if (!string.IsNullOrEmpty(key)) _serverKey = key;
         }

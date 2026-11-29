@@ -22,11 +22,11 @@ MonoBehaviour:
   Behavior: 1
   FocusCategory: 0
   Dodgeable: 1
-  BaseDamage: 4.25
+  BaseDamage: 4.5
   Radius: 0.4
   MaxDepth: 1
-  ProjectileSpeed: 24
-  ShotCount: 60
+  ProjectileSpeed: 27
+  ShotCount: 48
   ShotInterval: 0.034
   ArcHeight: 0
   TelegraphDelay: 0
