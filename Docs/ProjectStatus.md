@@ -1,8 +1,8 @@
 # 구현 현황 — War of Wizards
 
-2026-11-02 기준으로 **지금 저장소에 실제로 들어 있는 것**을 정리한 문서다. 무엇이 됐고, 어디까지 확인했고, 무엇이 남았는지를 여기서 본다. 자세한 내용은 각 문서로 이어진다.
+2026-12-05 기준으로 **지금 저장소에 실제로 들어 있는 것**을 정리한 문서다. 무엇이 됐고, 어디까지 확인했고, 무엇이 남았는지를 여기서 본다. 자세한 내용은 각 문서로 이어진다.
 
-규칙의 출발점은 [`마스터 프롬프트`](../Spellbound_VR_Master_Prompt_v6.0.md)(1:1 기준)이고, 그 뒤에 바뀐 것은 이 문서와 [`Ffa4.md`](Battle/Ffa4.md)가 기준이다.
+규칙의 출발점은 [`마스터 프롬프트`](GameDesign/Spellbound_VR_Master_Prompt_v6.0.md)(1:1 기준)이고, 그 뒤에 바뀐 것은 이 문서와 [`Ffa4.md`](Battle/Ffa4.md)가 기준이다.
 
 ---
 
@@ -10,7 +10,7 @@
 
 | 영역 | 지금 상태 | 자세히 |
 | --- | --- | --- |
-| 경기 | 4인 개인전(기본) · 1:1. 2~4명 매칭, 빈자리는 AI. 탈락 후 관전 | [`Ffa4.md`](Battle/Ffa4.md) · [`GameFlow.md`](GameDesign/GameFlow.md) |
+| 경기 | 4인 개인전(기본) · 1:1 · 다인전 · 2대2 팀전. 2~4명 매칭, 빈자리는 AI. 탈락 후 관전 | [`Ffa4.md`](Battle/Ffa4.md) · [`GameFlow.md`](GameDesign/GameFlow.md) |
 | 맵 | 1:1 직사각형 전장(아트 적용) · 4인 마름모 전장(실행 중 생성) | [`ArenaCoordinateSpec.md`](Input/ArenaCoordinateSpec.md) |
 | 입력 | Quest 핸드트래킹 · PC 웹캠 손 모양(기본) · 마우스 · 키보드 | [`MediaPipeHandInput.md`](Input/MediaPipeHandInput.md) · [`ManualControlKeys.md`](Bot/ManualControlKeys.md) |
 | AI | 봇 두뇌 + VLM 작전(하이브리드) · 판 결과 학습 · 사람용 코치 | [`AiStrategyBot.md`](Bot/AiStrategyBot.md) · [`AiLearning.md`](Backend/AiLearning.md) |
@@ -78,8 +78,9 @@
 
 | 항목 | 방법 | 결과 |
 | --- | --- | --- |
-| 백엔드 API | `python Backend/test_web_ui_api.py` | 124개 통과 |
+| 백엔드 API | `python Backend/test_web_ui_api.py` | 147개 통과 (2대2 매칭 · 친선 방 포함) |
 | 4인 규칙 | `dotnet run -c Release -- ffatest` (Tools/BotLab) | 통과 (라인별 피해 · 넥서스 잠금 · 관전 포함) |
+| 2대2 규칙 | `dotnet run -c Release -- team2test` (Tools/BotLab) | 통과 (공용 HP · 팀 쉴드 · 아군 피해 없음 · 열 명중 · AI 20판 시간 초과 0) |
 | 런타임 스크립트 | 실제 Unity · Fusion · Meta DLL 로 컴파일 | 오류 0 |
 | 서버 빌드 | Unity 빌드 메뉴 (2026-11-02) | 성공 (Meta SDK 후처리 예외는 결과에 영향 없음) |
 | 1:1 서버 분리 | `-duel -batchmode -nographics` 로 실행 | `Server running` — 이전 빌드는 `-duel` 이 무시되어 꺼졌다 |
@@ -107,7 +108,8 @@
 | 항목 | 내용 |
 | --- | --- |
 | 씬 실행 모드 | `04_Battle` 의 `GameBootstrap.bootMode` 는 `Auto` 가 기본인데, 작업 폴더에는 `FusionClient`(3), 마지막 커밋에는 `DedicatedServer`(2) 로 들어 있다. 빌드 메뉴가 빌드하는 동안 이 값을 바꾸므로 빌드 중에 커밋하지 않는다. 메뉴 `Spellbound > Mode > Auto` 로 맞춘 뒤 커밋한다 |
-| 튜토리얼 | 아직 룬 그리기(VR) 기준이다. 웹캠 손 모양은 전투 패널의 안내로만 알려 준다 |
+| 튜토리얼 | 아직 룬 그리기(VR) 기준이다. 웹캠 손 모양은 전투 패널의 안내로만 알려 준다. 처음 로그인한 계정만 인트로 영상(`UI/Resources/Intro.mp4`) → 튜토리얼을 거친다 |
+| 2대2 팀전 | 랭킹전 · 친선전은 백엔드 format `2v2`(인원 표시 5, 4자리) · 게임 서버 `-team2`(`server_2v2.log`). 편은 게임 서버에 들어온 순서(1 · 3번째 / 2 · 4번째)로 나뉜다. HUD 는 1:1 모양 그대로라 짝 · 두 번째 상대 표시가 따로 없다 |
 | VLM 학습 | 진짜 판 데이터로 LoRA 를 학습하지 않았다. 학습한 모델을 실시간으로 쓰려면 GGUF 변환이 필요하다 |
 | 화면 사진 | Unity 봇은 화면 사진을 보내지 않고 서버가 그린 전장 지도를 쓴다. 미세조정 데이터를 늘리려면 Unity 쪽 캡처가 필요하다 |
 | 밸런스 | 소환 쿨타임을 8초로 바꾼 뒤 가중치를 다시 찾지 않았다. 1:1 AI 끼리 시간 초과가 23% 까지 늘었다 |

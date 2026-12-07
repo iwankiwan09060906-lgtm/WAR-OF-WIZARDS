@@ -92,7 +92,7 @@ namespace SpellboundVR.Arena
             if (homeTowerVisual != null) tower = Mathf.Abs(probe.ToArena(homeTowerVisual.position).y);
             if (tower < nexus) tower = nexus + 1f;
 
-            _geometry = new ArenaGeometry(basePos, forward, fieldLength, columnSpacing, nexus, tower, spawnDepth);
+            _geometry = new ArenaGeometry(basePos, forward, fieldLength, columnSpacing, nexus, tower, spawnDepth, _mode); // 1:1 · 2대2 (같은 전장)
             return _geometry;
         }
 

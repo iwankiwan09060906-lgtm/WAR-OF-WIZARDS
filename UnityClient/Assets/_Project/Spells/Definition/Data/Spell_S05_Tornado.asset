@@ -22,7 +22,7 @@ MonoBehaviour:
   Behavior: 8
   FocusCategory: 0
   Dodgeable: 0
-  BaseDamage: 13
+  BaseDamage: 16
   Radius: 1.6
   MaxDepth: 1
   ProjectileSpeed: 20

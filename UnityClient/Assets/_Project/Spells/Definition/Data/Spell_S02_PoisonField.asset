@@ -37,8 +37,8 @@ MonoBehaviour:
   OffMapFlightSeconds: 1.25
   OffMapVisualScale: 1
   TickInterval: 0.5
-  TickDamageRamp: 1.5
-  MaxTickDamage: 24
+  TickDamageRamp: 2
+  MaxTickDamage: 30
   FieldHalfDepth: 5
   LaneStartDepth: 0
   LaneEndDepth: 1

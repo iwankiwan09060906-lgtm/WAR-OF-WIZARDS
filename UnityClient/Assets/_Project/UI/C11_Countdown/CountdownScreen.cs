@@ -51,7 +51,7 @@ namespace SpellboundVR.UI
             // 상대 · 서버를 기다리는 동안에만 보이는 취소 (VR에서 이 화면에 갇히지 않게)
             _cancel = UiKit.Button(mid, "취소하고 로비로", BtnStyle.Ghost, () => MetaFlow.Instance.LeaveBattle(null), 300, 58).gameObject;
 
-            if (ctx.IsFfa) SeatList(row);
+            if (ctx.Players > 2) SeatList(row); // 개인전 · 다인전 · 2대2 는 자리 표
             else Side(row, true, ctx.OpponentBot ? "ENEMY · BOT" : "ENEMY", ctx.OpponentName, ctx.OpponentRating, false);
             Refresh();
         }
@@ -62,7 +62,8 @@ namespace SpellboundVR.UI
             UiKit.Size(col, -1, -1, 1);
             bool polygon = MetaState.Match != null && MetaState.Match.IsPolygon;
             _seatCount = polygon ? TeamUtil.TeamCount : 4;
-            UiKit.Label(col, polygon ? "다인전 — 모인 인원만큼 정다각형" : "4인 개인전", UiTheme.FontTitle, UiTheme.Enemy, true, TextAnchor.MiddleCenter);
+            bool team2 = MetaState.Match != null && MetaState.Match.IsTeam2;
+            UiKit.Label(col, polygon ? "다인전 — 모인 인원만큼 정다각형" : team2 ? "2대2 팀전" : "4인 개인전", UiTheme.FontTitle, UiTheme.Enemy, true, TextAnchor.MiddleCenter);
             for (int i = 0; i < _seatCount; i++)
             {
                 _seats[i] = UiKit.Label(col, "", UiTheme.FontTitle - 2, UiTheme.Text2, true, TextAnchor.MiddleLeft);
@@ -88,7 +89,8 @@ namespace SpellboundVR.UI
                              : p.IsBot != 0 ? "<color=" + UiKit.Hex(UiTheme.Amber) + ">AI 입장</color>"
                              : "<color=" + UiKit.Hex(UiTheme.Cyan) + ">입장 완료</color>";
                 if (p.Present != 0) present++;
-                _seats[t].text = (t + 1) + "번  " + (me ? "나 · " : "") + name + "   " + state;
+                string side = MetaState.Match != null && MetaState.Match.IsTeam2 ? (TeamUtil.Allied(team, flow.LocalTeam) ? "우리 편 · " : "상대 편 · ") : "";
+                _seats[t].text = (t + 1) + "번  " + side + (me ? "나 · " : "") + name + "   " + state;
             }
             return present;
         }
@@ -123,7 +125,7 @@ namespace SpellboundVR.UI
             if (_count == null) return;
             var flow = MetaFlow.Instance;
             var ctx = MetaState.Match;
-            int present = ctx != null && ctx.IsFfa ? PaintSeats() : 0;
+            int present = ctx != null && ctx.Players > 2 ? PaintSeats() : 0;
             switch (flow.Phase)
             {
                 case MatchPhase.Countdown:
@@ -149,7 +151,7 @@ namespace SpellboundVR.UI
                     _count.color = UiTheme.Text3;
                     if (_sub != null) _sub.text = flow.OnlineBattle ? flow.OnlineStatus : "경기를 준비하는 중…";
                     var s = flow.Latest;
-                    if (_sub != null && s != null && ctx != null && ctx.IsFfa && s.Header.BotFillIn >= 0f)
+                    if (_sub != null && s != null && ctx != null && ctx.Players > 2 && s.Header.BotFillIn >= 0f)
                         _sub.text = ctx.IsPolygon
                             ? $"입장 {present}명 · {Mathf.CeilToInt(s.Header.BotFillIn)}초 뒤 3명이 안 되면 AI 가 채웁니다 (3명이 모이면 시작)"
                             : $"입장 {present} / 4명 · {Mathf.CeilToInt(s.Header.BotFillIn)}초 뒤 빈자리는 AI 가 채웁니다";

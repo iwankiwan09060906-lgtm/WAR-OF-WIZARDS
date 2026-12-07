@@ -263,7 +263,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Projectile;
             d.Behavior = SpellBehaviorType.BlindShot;
             d.Dodgeable = true;
-            d.BaseDamage = 32f;
+            d.BaseDamage = 38f;
             d.ProjectileSpeed = 14f;
             d.ArcHeight = 1.5f;
             d.StatusEffectId = "S01_Blind";
@@ -283,8 +283,8 @@ namespace SpellboundVR.Spells
             d.ProjectileSpeed = 20f;     // 독병 비행
             d.ArcHeight = 3.5f;
             d.TickInterval = 0.5f;
-            d.TickDamageRamp = 1.5f;
-            d.MaxTickDamage = 24f;
+            d.TickDamageRamp = 2f;
+            d.MaxTickDamage = 30f;
             d.EffectDuration = 5.5f;
             d.FieldHalfDepth = 5f;
             d.Radius = 2.5f;
@@ -316,7 +316,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Area;
             d.Behavior = SpellBehaviorType.ArrowVolley;
             d.Dodgeable = false;
-            d.BaseDamage = 27f;
+            d.BaseDamage = 32f;
             d.ShotCount = 12;
             d.ShotInterval = 0.28f;
             d.ProjectileSpeed = 22f;
@@ -334,7 +334,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Beam;
             d.Behavior = SpellBehaviorType.TornadoLane;
             d.Dodgeable = false;
-            d.BaseDamage = 13f;
+            d.BaseDamage = 16f;
             d.EffectDuration = 3.15f;
             d.LaneStartDepth = 0.04f;    // 시전자 바로 앞에서 출발
             d.LaneEndDepth = 0.85f;      // 상대 진영 앞까지
@@ -350,7 +350,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Area;
             d.Behavior = SpellBehaviorType.LightningStrikes;
             d.Dodgeable = true;          // 플레이어는 낙뢰 순간 위치로 판정
-            d.BaseDamage = 68f;
+            d.BaseDamage = 80f;
             d.ShotCount = 3;
             d.ShotInterval = 0.62f;
             d.TelegraphDelay = 0.85f;
@@ -367,7 +367,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Projectile;
             d.Behavior = SpellBehaviorType.MultiShotFrontFirst;
             d.Dodgeable = true;
-            d.BaseDamage = 4.5f;
+            d.BaseDamage = 5.5f;
             d.ProjectileSpeed = 27f;
             d.ShotCount = 48;
             d.ShotInterval = 0.034f;
@@ -466,7 +466,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Global;
             d.Behavior = SpellBehaviorType.FreezeAll;
             d.FocusCategory = SpellFocusCategory.Defense;
-            d.BaseDamage = 110f;
+            d.BaseDamage = 180f;
             d.EffectDuration = 6f;
             return d;
         }
@@ -478,7 +478,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Beam;
             d.Behavior = SpellBehaviorType.LaserBeam;
             d.Dodgeable = true;
-            d.BaseDamage = 30f;
+            d.BaseDamage = 45f;
             d.TickInterval = 0.2f;
             d.EffectDuration = 3.2f;
             d.TelegraphDelay = 0.7f;
@@ -493,7 +493,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Beam;
             d.Behavior = SpellBehaviorType.DrainLife;
             d.Dodgeable = false;         // 조준한 레인에 서 있으면 명중 (쉴드 · 반사 결계로만 막힘)
-            d.BaseDamage = 190f;
+            d.BaseDamage = 320f;
             d.EffectDuration = 1.2f;
             d.EffectRatio = 1.25f;
             return d;
@@ -507,7 +507,7 @@ namespace SpellboundVR.Spells
             d.Behavior = SpellBehaviorType.ReflectBarrier;
             d.FocusCategory = SpellFocusCategory.Defense;
             d.StatusEffectId = "H04_Reflect";
-            d.EffectDuration = 5.5f;
+            d.EffectDuration = 7f;
             d.EffectRatio = 1f;
             d.ProjectileSpeed = 27f;
             return d;
@@ -522,11 +522,11 @@ namespace SpellboundVR.Spells
             d.FocusCategory = SpellFocusCategory.Defense;
             d.MaxDepth = 1f;
             d.FieldHalfDepth = 4f;       // 띠 반폭 기본값 — 실제로는 아레나의 (타워 깊이 − 넥서스 깊이) / 2 를 쓴다
-            d.EffectDuration = 7.5f;
+            d.EffectDuration = 10f;
             d.AttackMultiplier = 1.45f;
             d.AttackSpeedMultiplier = 1.3f;
             d.MoveSpeedMultiplier = 1.25f;
-            d.IncomingDamageMultiplier = 0.75f;
+            d.IncomingDamageMultiplier = 0.6f;
             return d;
         }
 

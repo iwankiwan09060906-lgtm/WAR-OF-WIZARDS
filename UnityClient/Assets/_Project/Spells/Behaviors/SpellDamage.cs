@@ -53,6 +53,12 @@ namespace SpellboundVR.Spells.Behaviors
             return world.Damage.ResolveDamage(ctx);
         }
 
+        /// <summary>레인 상대 편의 플레이어 수 — 1:1 · 개인전 1, 2대2 는 상대와 그 짝 2 (열을 노린 스킬은 그 칸에 선 사람 모두에게)</summary>
+        public static int TargetCount(ISpellWorld world) => world.Arena.IsTeam2 ? 2 : 1;
+
+        /// <summary>TargetCount 의 k 번째 (0 = target, 1 = 2대2 짝)</summary>
+        public static Team Target(Team target, int k) => k == 0 ? target : Core.TeamUtil.Partner(target);
+
         public static bool EnemyPlayerInRadius(ISpellWorld world, Team enemy, Vector2 center, float radius)
         {
             if (!world.IsPlayerAlive(enemy)) return false;

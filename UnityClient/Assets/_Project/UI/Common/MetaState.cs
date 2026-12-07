@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace SpellboundVR.UI
 {
-    public enum MetaScreenId { Login, Signup, Lobby, MyPage, Settings, Friends, Room, Mailbox, Ranking, Spellbook, Queue, Countdown, Result, Tutorial, BattleMenu }
+    public enum MetaScreenId { Login, Signup, Lobby, MyPage, Settings, Friends, Room, Mailbox, Ranking, Spellbook, Queue, Countdown, Result, Tutorial, BattleMenu, Intro }
 
     /// <summary>다음 대전 정보 (C02 · C06 · C10 → C11)</summary>
     public sealed class MatchContext
@@ -23,19 +23,22 @@ namespace SpellboundVR.UI
         public bool OpponentBot = true;
         public long MatchId;
         public string RoomCode;
-        /// <summary>경기 인원 — 2 = 1:1, 3 · 4 = 4인 개인전 (3명이면 남는 자리는 AI), 6 = 다인전 (모인 인원대로 3 ~ 6각형)</summary>
+        /// <summary>경기 인원 — 2 = 1:1, 3 · 4 = 4인 개인전 (3명이면 남는 자리는 AI), 5 = 2대2 팀전, 6 = 다인전 (모인 인원대로 3 ~ 6각형)</summary>
         public int Players = 2;
         /// <summary>개인전 상대 이름 (대기 화면) — 없으면 자리 번호로 표시</summary>
         public string[] OpponentNames;
 
         /// <summary>개인전 (4인 · 다인전)</summary>
-        public bool IsFfa => Players > 2;
+        public bool IsFfa => Players > 2 && !IsTeam2;
+        public bool IsTeam2 => Players == Team2Players;
         public bool IsPolygon => Players >= PolygonPlayers;
 
         /// <summary>다인전을 뜻하는 인원 값 (백엔드 format "poly" 의 maxPlayers)</summary>
         public const int PolygonPlayers = 6;
+        /// <summary>2대2 팀전을 뜻하는 인원 값 (백엔드 format "2v2" 의 maxPlayers, 자리는 4개)</summary>
+        public const int Team2Players = 5;
 
-        public Arena.ArenaMode ArenaMode => IsPolygon ? Arena.ArenaMode.Polygon : IsFfa ? Arena.ArenaMode.Ffa4 : Arena.ArenaMode.Duel;
+        public Arena.ArenaMode ArenaMode => IsPolygon ? Arena.ArenaMode.Polygon : IsTeam2 ? Arena.ArenaMode.Team2 : IsFfa ? Arena.ArenaMode.Ffa4 : Arena.ArenaMode.Duel;
     }
 
     /// <summary>지난 대전 결과 (C13)</summary>
@@ -128,7 +131,7 @@ namespace SpellboundVR.UI
             get
             {
                 int v = PlayerPrefs.GetInt(PlayersKey, 4);
-                return v <= 2 ? 2 : v >= MatchContext.PolygonPlayers ? MatchContext.PolygonPlayers : 4;
+                return v <= 2 ? 2 : v >= MatchContext.PolygonPlayers ? MatchContext.PolygonPlayers : v == MatchContext.Team2Players ? v : 4;
             }
             set
             {
@@ -346,7 +349,7 @@ namespace SpellboundVR.UI
             I("H01", "프리즈", "global", "서리가 퍼져 적 전체 미니언 · 소환수 · 설치물 · 타워 6초간 정지 + 피해 (상대 플레이어도 피해)", "원 안 모래시계"),
             I("H02", "레이저 빔", "beam", "0.7초 예고선 후 3.2초간 유지되는 빔으로 열 전체 관통", "별표"),
             I("H03", "흡혈", "beam", "적 플레이어(확정)와 조준 레인의 유닛 · 설치물 HP를 함께 흡수", "심장 박동 하트"),
-            I("H04", "반사 결계", "buff", "5.5초간 상대 스킬을 막고 되돌려 보낸다", "원 + 위 화살표"),
+            I("H04", "반사 결계", "buff", "7초간 상대 스킬을 막고 되돌려 보낸다", "원 + 위 화살표"),
             I("H05", "분노", "area", "지정 위치 3열 분노 장판 — 들어온 아군 유닛 대폭 강화", "화난 얼굴"),
             I("H06", "소환탑", "install", "2.5초마다 해골을 내보내는 탑 설치 — 내 앞 ~ 상대 타워 앞 어디든 (최대 4기)", "집"),
         };

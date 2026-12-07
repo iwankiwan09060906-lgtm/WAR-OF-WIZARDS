@@ -55,7 +55,7 @@ WAR-OF-WIZARDS/
 1. 저장소 맨 위 `StartServer.bat` 더블 클릭 (백엔드 + 게임 서버) → 브라우저에서 `http://localhost:8080/`. 백엔드만 켜려면 `Backend/run_server.bat`
    - 데모 계정 `demo@wow.dev` / `demo1234`, 관리자 `admin@wow.dev` / `admin1234`
    - 공식 팀 계정 `1조`/`1111` · `2조`/`2222` · `3조`/`3333` · `4조`/`4444` (Unity 는 `group1@wow.dev` ~ `group4@wow.dev`)
-   - AI(VLM 전략 코치 · 서버 MediaPipe)까지 쓰려면 `Backend/run_server_ai.bat` — [`Docs/Backend/MultiplayerAi.md`](Docs/Backend/MultiplayerAi.md)
+   - AI(VLM 전략 코치 · 서버 MediaPipe)까지 쓰려면 `Backend/run_server_ai.bat` — [`Docs/Backend/MultiplayerAi.md`](MultiplayerAi.md)
    - DB(`Backend/wow_database.sqlite`)는 첫 실행 때 자동 생성 + 데모 데이터 시딩 (git 에는 안 올라감)
 2. Quest 실기: 서버 PC 에서 `open-firewall.bat` 을 관리자 권한으로 한 번 실행 →
    Unity `BackendClient` 의 Server Url 을 `http://<서버 PC IP>:8080` 으로.

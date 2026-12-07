@@ -19,7 +19,7 @@ namespace SpellboundVR.Combat
 
         public static int Acquire(MatchSimulation sim, UnitState unit)
         {
-            Team enemy = sim.Arena.LaneTarget(unit.Team, unit.Lane);
+            Team enemy = sim.GetLaneTarget(unit.Team, unit.Lane); // 2대2: 상대 편에서 살아 있는 사람
             float detect = unit.Def.DetectRange;
             if (!sim.Arena.IsDuel)
             {

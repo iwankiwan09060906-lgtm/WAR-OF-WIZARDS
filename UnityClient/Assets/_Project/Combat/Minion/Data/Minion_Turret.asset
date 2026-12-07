@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Minion_Turret
   m_EditorClassIdentifier: Assembly-CSharp::SpellboundVR.Combat.MinionDefinition
   Kind: 6
-  MaxHp: 700
-  Damage: 46
+  MaxHp: 560
+  Damage: 38
   AttackInterval: 1.1
   AttackRange: 7
   MoveSpeed: 0

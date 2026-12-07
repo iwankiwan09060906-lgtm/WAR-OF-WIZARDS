@@ -22,12 +22,12 @@ namespace SpellboundVR.Combat
         }
 
         /// <summary>그 진영이 column 쪽 레인에 세운 타워 (1:1 은 가운데만 있다)</summary>
-        public StructureState Tower(Team team, Column column = Column.Center) => _structures[MatchSnapshot.TowerIndex(team, column)];
+        public StructureState Tower(Team team, Column column = Column.Center) => _structures[MatchSnapshot.TowerIndex(TeamUtil.Side(team), column)]; // 2대2 짝은 편의 구조물
 
         /// <summary>attacker 의 공격을 막아 주는 타워 — 둘을 잇는 레인 위의 team 타워</summary>
-        public StructureState TowerFacing(Team team, Team attacker) => Tower(team, TeamUtil.ColumnToward(team, attacker));
+        public StructureState TowerFacing(Team team, Team attacker) => Tower(team, TeamUtil.ColumnToward(TeamUtil.Side(team), TeamUtil.Side(attacker)));
 
-        public StructureState Nexus(Team team) => _structures[(int)team * 2 + 1];
+        public StructureState Nexus(Team team) => _structures[(int)TeamUtil.Side(team) * 2 + 1];
 
         public StructureState Structure(Team team, bool isNexus) => isNexus ? Nexus(team) : Tower(team);
 

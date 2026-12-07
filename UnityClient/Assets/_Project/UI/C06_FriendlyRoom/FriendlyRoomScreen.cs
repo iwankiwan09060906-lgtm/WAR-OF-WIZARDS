@@ -118,7 +118,7 @@ namespace SpellboundVR.UI
             UiKit.Heading(make, "룸 만들기");
             UiKit.Label(make, "방을 만들면 6자리 코드가 발급됩니다. 친구를 초대하거나 봇으로 빈 자리를 채울 수 있어요.", UiTheme.FontBody, UiTheme.Text2);
             UiKit.Spacer(make);
-            UiKit.Button(make, MetaState.PreferredPlayers >= MatchContext.PolygonPlayers ? "다인전 룸 생성" : MetaState.PreferredPlayers > 2 ? "4인 개인전 룸 생성" : "1:1 룸 생성", BtnStyle.Play, () => { _session.CreateFriendlyRoom(MetaState.PreferredPlayers); Redraw(); }, -1, 66, UiTheme.FontTitle - 2);
+            UiKit.Button(make, MetaState.PreferredPlayers >= MatchContext.PolygonPlayers ? "다인전 룸 생성" : MetaState.PreferredPlayers == MatchContext.Team2Players ? "2대2 팀전 룸 생성" : MetaState.PreferredPlayers > 2 ? "4인 개인전 룸 생성" : "1:1 룸 생성", BtnStyle.Play, () => { _session.CreateFriendlyRoom(MetaState.PreferredPlayers); Redraw(); }, -1, 66, UiTheme.FontTitle - 2);
 
             var join = UiKit.Card(two, 32, 18, "Join");
             UiKit.Size(join, -1, 360, 1);
@@ -188,8 +188,11 @@ namespace SpellboundVR.UI
         {
             var room = _session.Room;
             var seats = UiKit.Card(col, 22, 8, "Seats");
-            UiKit.Heading(seats, RoomPlayers >= MatchContext.PolygonPlayers ? "다인전 자리 (3명 미만이면 AI)" : "4인 개인전 자리", (room != null && room.members != null ? room.members.Length : 1) + " / " + RoomPlayers);
-            for (int i = 0; i < RoomPlayers; i++)
+            bool team2 = RoomPlayers == MatchContext.Team2Players;
+            int seatCount = team2 ? 4 : RoomPlayers; // 2대2 표시(5)는 4자리
+            // shortcut: 편은 게임 서버에 들어온 순서로 정해진다 (1 · 3번째 / 2 · 4번째) — 방에서 편을 고르게 하려면 자리 번호를 서버에 넘긴다
+            UiKit.Heading(seats, RoomPlayers >= MatchContext.PolygonPlayers ? "다인전 자리 (3명 미만이면 AI)" : team2 ? "2대2 팀전 자리 (편은 게임 입장 순서로 나뉩니다)" : "4인 개인전 자리", (room != null && room.members != null ? room.members.Length : 1) + " / " + seatCount);
+            for (int i = 0; i < seatCount; i++)
             {
                 RoomMemberDto m = room != null && room.members != null && i < room.members.Length ? room.members[i] : null;
                 var r = UiKit.HBox(seats, 14, 0, TextAnchor.MiddleLeft, "Row");

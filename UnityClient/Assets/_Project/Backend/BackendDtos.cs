@@ -282,15 +282,4 @@ namespace SpellboundVR.Backend
     [Serializable] public class MailboxReadResultDto { public bool read; }
     [Serializable] public class UnreadCountDto { public int count; }
     [Serializable] public class InviteRequestDto { public long friendId; public string roomCode; }
-
-    /// <summary>GET /api/notices</summary>
-    [Serializable]
-    public class NoticeDto
-    {
-        public long id;
-        public string title;
-        public string content;
-        public string author_name;
-        public string created_at;
-    }
 }

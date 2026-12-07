@@ -194,14 +194,14 @@ namespace SpellboundVR.Core
             arenaLayout.SetMode(mode);
             arenaLayout.Geometry.FilledPolygon = mode == ArenaMode.Polygon; // 다인전: 가운데를 채운 정N각형 — 모든 상대에게 레인 (대각선도 소환 · 웨이브)
             _matchRules = rules;
-            if (mode == ArenaMode.Duel) return;
+            if (mode == ArenaMode.Duel || mode == ArenaMode.Team2) return; // 2대2 는 1:1 규칙 그대로 (폭풍은 MatchSimulation 이 켠다)
             _matchRules = Instantiate(rules); // 에셋 원본을 바꾸지 않도록 사본 사용
             if (mode == ArenaMode.Polygon) _matchRules.ApplyPolygonRules();
             else _matchRules.ApplyFfaRules();
         }
 
         /// <summary>경기 종류별 Fusion 세션 — 서버 하나가 한 종류만 연다 (RunServer.bat · RunServer1v1.bat · RunServerPolygon.bat)</summary>
-        private string SessionFor(ArenaMode mode) => mode == ArenaMode.Duel ? sessionName : mode == ArenaMode.Polygon ? sessionName + "-poly" : sessionName + "-ffa";
+        private string SessionFor(ArenaMode mode) => mode == ArenaMode.Duel ? sessionName : mode == ArenaMode.Polygon ? sessionName + "-poly" : mode == ArenaMode.Team2 ? sessionName + "-team2" : sessionName + "-ffa";
 
         /// <summary>경기 중 메뉴를 여는 동안 룬 그리기 · 조준 · 이동 입력을 멈춘다 (경기 자체는 계속된다)</summary>
         public void SetBattleInputEnabled(bool enabled)
@@ -244,14 +244,15 @@ namespace SpellboundVR.Core
                 if (_spectator == null || !_spectator.Active) return "";
                 var latest = _session.Events.Latest;
                 bool bot = latest != null && latest.Players[(int)_spectator.Target].IsBot != 0;
-                return TeamUtil.SeatNumber(_spectator.Target) + "번" + (bot ? " (AI)" : "");
+                string who = _session.Arena.IsTeam2 ? (TeamUtil.Allied(_spectator.Target, _session.Events.LocalTeam) ? "우리 편" : "상대 편") : TeamUtil.SeatNumber(_spectator.Target) + "번";
+                return who + (bot ? " (AI)" : "");
             }
         }
 
-        /// <summary>개인전 탈락 후 관전 — 남은 플레이어 시점을 돌아가며 본다. 볼 사람이 없거나 1:1 이면 false</summary>
+        /// <summary>개인전 탈락 · 2대2 에서 먼저 쓰러진 뒤 관전 — 남은 플레이어 시점을 돌아가며 본다. 볼 사람이 없거나 1:1 이면 false</summary>
         public bool BeginSpectating()
         {
-            if (_session == null || _arenaMode == ArenaMode.Duel || _session.Arena.IsDuel) return false;
+            if (_session == null || _arenaMode == ArenaMode.Duel || (_session.Arena.IsDuel && !_session.Arena.IsTeam2)) return false;
             var hud = GetComponent<BattleHudView>();
             if (_spectator == null)
             {
@@ -372,6 +373,7 @@ namespace SpellboundVR.Core
                 if (args[i] == "-duel") serverArenaMode = ArenaMode.Duel;
                 if (args[i] == "-ffa") serverArenaMode = ArenaMode.Ffa4;
                 if (args[i] == "-polygon") serverArenaMode = ArenaMode.Polygon;
+                if (args[i] == "-team2") serverArenaMode = ArenaMode.Team2;
             }
 #if UNITY_SERVER
             return BootMode.DedicatedServer;
@@ -444,7 +446,7 @@ namespace SpellboundVR.Core
             lineGo.AddComponent<MagicLineRenderer>().Initialize(input, cast, input is HandTrackingInput ? 0.006f : 0.012f, _session);
             gameObject.AddComponent<RuneReadyDisplay>().Initialize(cast, input, head, runeLibrary);
             var presentation = new GameObject("[Presentation]");
-            if (_arenaMode != ArenaMode.Duel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog); // 구조물 · 팀 아트를 쓰기 전에 (4인 · 다인전)
+            if (!arenaLayout.Geometry.IsDuel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog); // 구조물 · 팀 아트를 쓰기 전에 (4인 · 다인전)
             else presentation.AddComponent<DuelArenaView>().Initialize(_session);
             presentation.AddComponent<VFXPlayer>().Initialize(_session, vfxCatalog);
             _arenaView = presentation.AddComponent<ArenaStateView>();
@@ -564,7 +566,7 @@ namespace SpellboundVR.Core
             _session = new ClientSession(_matchRules, spellCatalog, runeLibrary, arenaLayout, view, new DeckData(localDeck));
             view.SetLocalTeam(Team.Home);
             var presentation = new GameObject("[Server View]");
-            if (_arenaMode != ArenaMode.Duel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog);
+            if (!arenaLayout.Geometry.IsDuel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog);
             else presentation.AddComponent<DuelArenaView>().Initialize(_session);
             presentation.AddComponent<VFXPlayer>().Initialize(_session, vfxCatalog);
             var serverArena = presentation.AddComponent<ArenaStateView>();

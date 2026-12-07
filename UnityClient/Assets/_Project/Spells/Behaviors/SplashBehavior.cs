@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using SpellboundVR.Contracts;
 using SpellboundVR.Spells.Executor;
 using UnityEngine;
+using SpellboundVR.Core;
 
 namespace SpellboundVR.Spells.Behaviors
 {
@@ -35,7 +36,7 @@ namespace SpellboundVR.Spells.Behaviors
             for (int t = 0; t < world.Arena.TeamCount; t++)
             {
                 var enemy = (Team)t;
-                if (enemy != casterTeam && SpellDamage.EnemyPlayerInRadius(world, enemy, center, radius))
+                if (!TeamUtil.Allied(enemy, casterTeam) && SpellDamage.EnemyPlayerInRadius(world, enemy, center, radius))
                     SpellDamage.HitEnemyPlayer(world, spellId, casterTeam, enemy, damage, focus);
             }
         }

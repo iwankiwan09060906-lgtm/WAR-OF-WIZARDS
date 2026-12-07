@@ -1,7 +1,7 @@
 # VR 테스트 가이드 — Quest로 처음부터 끝까지
 
 헤드셋 하나로 **로그인 → 덱 선택 → 경기 → 결과(전적 저장) → 로비 / 게임 종료**를 모두 해 보는 순서다.
-전체 규칙은 [`GameFlow.md`](GameFlow.md), PC로 스킬만 시험할 때는 [`MANUAL_TODO.md`](../../MANUAL_TODO.md) §12.
+전체 규칙은 [`GameFlow.md`](GameFlow.md), PC로 스킬만 시험할 때는 [`MANUAL_TODO.md`](../MANUAL_TODO.md) §12.
 
 ---
 
@@ -12,7 +12,7 @@
 | 1 | Quest | 설정 → 개발자 모드 켜기 (Meta Horizon 앱), **설정 → 동작 추적 → 손 추적 켜기** |
 | 2 | PC | `Backend/open-firewall.bat` 을 관리자 권한으로 실행 (웹 백엔드 8080 포트 허용) |
 | 3 | PC · Quest | **같은 Wi-Fi**에 연결 |
-| 4 | Unity | (선택) Google 로그인을 쓰려면 `Assets/_Project/Backend/Resources/GoogleOAuth/device_client.json` 에 client_secret ([`MANUAL_TODO.md`](../../MANUAL_TODO.md) §11) |
+| 4 | Unity | (선택) Google 로그인을 쓰려면 `Assets/_Project/Backend/Resources/GoogleOAuth/device_client.json` 에 client_secret ([`MANUAL_TODO.md`](../MANUAL_TODO.md) §11) |
 
 ## 2. 빌드 · 설치
 

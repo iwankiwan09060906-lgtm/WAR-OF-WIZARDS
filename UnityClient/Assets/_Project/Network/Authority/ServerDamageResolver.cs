@@ -41,7 +41,7 @@ namespace SpellboundVR.Network
             if (context.BaseDamage <= 0f) return 0f;
             if (!_world.TryGetTargetInfo(context.TargetId, out Team targetTeam, out TargetKind targetKind, out Vector2 pos))
                 return 0f;
-            if (targetTeam == context.AttackerTeam) return 0f;
+            if (TeamUtil.Allied(targetTeam, context.AttackerTeam)) return 0f; // 2대2 짝끼리도 안 맞는다
 
             // ① 타겟 규칙 (§11) — 호출자가 넘긴 TargetKind가 아니라 서버 실제 종류로 검증
             if (!_rules.IsTargetAllowed(context.AttackerKind, targetKind))

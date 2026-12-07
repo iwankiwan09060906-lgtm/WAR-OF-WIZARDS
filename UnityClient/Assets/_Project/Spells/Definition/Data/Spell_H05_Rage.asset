@@ -37,13 +37,13 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: 
-  EffectDuration: 7.5
+  EffectDuration: 10
   ShieldAmount: 0
   RegenDelay: 3
   RegenPerSecond: 0
   AttackMultiplier: 1.45
   AttackSpeedMultiplier: 1.3
   MoveSpeedMultiplier: 1.25
-  IncomingDamageMultiplier: 0.75
+  IncomingDamageMultiplier: 0.6
   EffectRatio: 1
   SummonKind: 0

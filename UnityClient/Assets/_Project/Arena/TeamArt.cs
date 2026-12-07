@@ -16,7 +16,7 @@ namespace SpellboundVR.Arena
 
         public void Apply(Team localTeam)
         {
-            bool ally = team == localTeam;
+            bool ally = Core.TeamUtil.Allied(team, localTeam); // 2대2 짝의 구조물도 아군
             if (allyVisual != null && allyVisual.activeSelf != ally) allyVisual.SetActive(ally);
             if (enemyVisual != null && enemyVisual.activeSelf == ally) enemyVisual.SetActive(!ally);
         }

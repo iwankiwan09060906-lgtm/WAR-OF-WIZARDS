@@ -66,7 +66,7 @@ namespace SpellboundVR.UI
         {
             var col = UiKit.Stretch(UiKit.VBox(body, 22, 0, TextAnchor.MiddleCenter, "Queue"));
             col.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
-            _title = UiKit.Label(col, _players >= MatchContext.PolygonPlayers ? "다인전 마법사들을 모으고 있습니다" : _players > 2 ? "4인 개인전 상대를 찾고 있습니다" : "상대를 찾고 있습니다", UiTheme.FontHeadline + 6, UiTheme.Text, true, TextAnchor.MiddleCenter);
+            _title = UiKit.Label(col, _players >= MatchContext.PolygonPlayers ? "다인전 마법사들을 모으고 있습니다" : _players == MatchContext.Team2Players ? "2대2 팀전 마법사들을 모으고 있습니다" : _players > 2 ? "4인 개인전 상대를 찾고 있습니다" : "상대를 찾고 있습니다", UiTheme.FontHeadline + 6, UiTheme.Text, true, TextAnchor.MiddleCenter);
             _title.horizontalOverflow = HorizontalWrapMode.Overflow;
             var duel = UiKit.HBox(col, 30, 0, TextAnchor.MiddleCenter, "Duel");
             UiKit.Wizard(duel, false, 280);
@@ -129,7 +129,7 @@ namespace SpellboundVR.UI
         private void HandleProgress(MatchmakingStatusDto s)
         {
             if (s.botTimeout > 0f) _botTimeout = s.botTimeout;
-            string found = s.maxPlayers > 2 ? $"모인 인원 {Mathf.Max(1, s.playersFound)} / {s.maxPlayers}명" : $"대기 {Mathf.Max(1, s.queueSize)}명";
+            string found = s.maxPlayers > 2 ? $"모인 인원 {Mathf.Max(1, s.playersFound)} / {(s.playersNeeded > 0 ? s.playersNeeded : s.maxPlayers)}명" : $"대기 {Mathf.Max(1, s.queueSize)}명";
             if (_sub != null) _sub.text = $"레이팅 {MetaState.Rating} ± {(s.ratingWindow > 0 ? s.ratingWindow : 50)} 범위 탐색 중 · {found} · {_botTimeout:0}초 안에 안 들어오면 AI 가 자리를 채웁니다";
         }
 

@@ -88,7 +88,7 @@ namespace SpellboundVR.Combat
                 case MatchWinner.Draw: return MatchResult.Draw;
                 case MatchWinner.None:
                 case MatchWinner.Void: return MatchResult.Void;
-                default: return winner == WinnerOf(localTeam) ? MatchResult.Win : MatchResult.Lose;
+                default: return winner == WinnerOf(TeamUtil.Side(localTeam)) ? MatchResult.Win : MatchResult.Lose; // 2대2 는 편의 승패
             }
         }
     }

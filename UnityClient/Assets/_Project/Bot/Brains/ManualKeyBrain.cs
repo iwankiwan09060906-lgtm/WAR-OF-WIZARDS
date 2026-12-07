@@ -74,7 +74,7 @@ namespace SpellboundVR.Bot
             if (_pendingWorldMove != 0)
             {
                 // 화면(월드) 방향 → 봇 자신의 시점 방향
-                int localDir = _team == Team.Home ? _pendingWorldMove : -_pendingWorldMove;
+                int localDir = TeamUtil.ToWorldDirection(_team, (sbyte)_pendingWorldMove);
                 _pendingWorldMove = 0;
                 cmd.HasMoveRequest = true;
                 cmd.MoveRequest = new MoveRequest { Direction = (sbyte)localDir };

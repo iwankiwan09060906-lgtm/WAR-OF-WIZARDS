@@ -91,15 +91,31 @@ MAX_PLAYERS = 4
 # — 경기 인원(N)은 모인 사람 수로 정해진다. 실제 자리 수는 match_session_players 를 센다
 POLY_PLAYERS = 6
 POLY_MIN_PLAYERS = 3
+# 2대2 팀전: max_players = 5 가 이 모드의 표시 (format "2v2"). 자리는 4개, 게임 서버 접속 순서 1 · 3번째와 2 · 4번째가 한 편
+TEAM2_PLAYERS = 5
 
 
 def is_poly(n):
     return (n or 0) >= POLY_PLAYERS
 
 
+def is_team2(n):
+    return n == TEAM2_PLAYERS
+
+
+def seats_of(n):
+    """방 · 게임의 자리 수 (2대2 표시 5 → 4자리)"""
+    return 4 if is_team2(n) else n
+
+
+def mode_marker(n):
+    """match_sessions.max_players 에 남길 모드 표시 (다인전 · 2대2), 그 밖에는 None = 자리 수"""
+    return n if is_poly(n) or is_team2(n) else None
+
+
 def seat_target(n, humans):
-    """자리 수: 다인전은 모인 사람 수(최소 3), 그 밖에는 n"""
-    return max(POLY_MIN_PLAYERS, min(POLY_PLAYERS, humans)) if is_poly(n) else n
+    """자리 수: 다인전은 모인 사람 수(최소 3), 그 밖에는 seats_of(n)"""
+    return max(POLY_MIN_PLAYERS, min(POLY_PLAYERS, humans)) if is_poly(n) else seats_of(n)
 
 # 공식 팀 계정 (아이디 = 닉네임, 이메일, 비밀번호). 웹은 아이디로, Unity(이메일 칸 · 한글 키보드 없음)는 이메일로 로그인.
 # 네 계정은 처음부터 서로 친구라 4인 친선전에 바로 초대할 수 있다.
@@ -156,7 +172,7 @@ SKILLS = [
     (101, "H01", "프리즈", "Freeze", "HighPower", "Global", "global", 20.0, 0, 0, "#38bdf8", "서리가 퍼져 적 유닛과 타워를 6초간 정지시키고 피해를 준다"),
     (102, "H02", "레이저 빔", "LaserBeam", "HighPower", "Beam", "beam", 20.0, 30, 0, "#e879f9", "0.7초 예고선 후 3.2초간 유지되는 빔으로 열 전체 관통 타격 (유닛 및 끝의 플레이어)"),
     (103, "H03", "흡혈", "Vampire", "HighPower", "Beam", "beam", 20.0, 12, 0, "#be123c", "조준 레인의 적 플레이어 HP를 흡수 (못 맞히면 레인의 유닛 · 설치물에서 흡수)"),
-    (104, "H04", "반사 결계", "ReflectBarrier", "HighPower", "Self", "buff", 20.0, 0, 0, "#2dd4bf", "5.5초간 상대 플레이어의 스킬 피해를 막고 반사"),
+    (104, "H04", "반사 결계", "ReflectBarrier", "HighPower", "Self", "buff", 20.0, 0, 0, "#2dd4bf", "7초간 상대 플레이어의 스킬 피해를 막고 반사"),
     (105, "H05", "분노", "Rage", "HighPower", "Area", "area", 20.0, 0, 0, "#ef4444", "지정 위치에 3열 분노 장판 — 들어온 아군 유닛 공격력 · 공격 속도 · 이동 속도 · 방어력 대폭 증가"),
     (106, "H06", "소환탑", "SummonTower", "HighPower", "Structure", "install", 20.0, 0, 0, "#8b5cf6", "주기적으로 소형 근접 소환수를 생성하는 탑 설치"),
 ]
@@ -1861,7 +1877,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                         "joined_at": time.time()
                     })
                 return self.send_json(200, {"message": "매칭 대기열에 등록되었습니다.", "maxPlayers": n,
-                                            "format": format_name(n), "playersNeeded": n})
+                                            "format": format_name(n), "playersNeeded": seats_of(n)})
 
         # 5-1. 게임 방 (/api/match/{id}/join · result · leave) — Unity 게임이 부른다
         #      join   : Unity 가 이 방에 들어왔음 (사람 자리가 모두 들어오면 PLAYING, 봇 자리는 처음부터 들어온 것으로 본다)
@@ -1917,7 +1933,9 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                     if result not in ("WIN", "LOSE", "DRAW"):
                         return self.send_error_json(400, "result 는 WIN · LOSE · DRAW 중 하나입니다.")
                     n = s["max_players"] or 2
-                    if is_poly(n):   # 다인전: 실제 자리 수 (모인 인원)
+                    if is_team2(n):  # 2대2: 등수 없이 편의 승 · 패로 (1:1 과 같은 ±)
+                        n = 2
+                    elif is_poly(n):   # 다인전: 실제 자리 수 (모인 인원)
                         n = conn.execute("SELECT COUNT(*) AS k FROM match_session_players WHERE match_id = ?", (match_id,)).fetchone()["k"]
                     try:
                         place = int(body.get("place") or (1 if result == "WIN" else 0))
@@ -2272,7 +2290,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
             if me:      # 다시 들어오면 준비를 풀어 둔다 (예전 1:1 과 같다)
                 c.execute("UPDATE room_members SET ready = 0 WHERE id = ?", (me["id"],))
                 return done("join", {"message": "방에 참가했습니다.", "code": code}, guestPlayerId=p["id"])
-            if room_count(c, code) >= n:                     # 빈자리가 없으면 봇 자리를 사람에게 내준다
+            if room_count(c, code) >= seats_of(n):           # 빈자리가 없으면 봇 자리를 사람에게 내준다
                 bot = c.execute("SELECT id FROM room_members WHERE room_code = ? AND player_id IS NULL ORDER BY id DESC LIMIT 1",
                                 (code,)).fetchone()
                 if not bot:
@@ -2294,7 +2312,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                 return self.send_error_json(403, "방장만 봇을 채울 수 있습니다.")
             if r["status"] != "WAITING":
                 return self.send_error_json(400, "대전이 시작된 방입니다.")
-            if room_count(c, code) >= n:
+            if room_count(c, code) >= seats_of(n):
                 return self.send_error_json(400, "빈자리가 없습니다.")
             rating = max(0, p["rating"] + random.randint(-50, 50))
             c.execute("INSERT INTO room_members (room_code, bot_name, bot_rating, ready, joined_at) VALUES (?, ?, ?, 1, ?)",
@@ -2318,7 +2336,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                          for m in c.execute("SELECT * FROM room_members WHERE room_code = ? ORDER BY joined_at, id", (code,)).fetchall()]
                 fill_bots(seats, seat_target(n, len(seats)), p["rating"])
                 conn.commit()
-                match_id = create_match_session(f"FR-{code}", seats, "friendly", POLY_PLAYERS if is_poly(n) else None)
+                match_id = create_match_session(f"FR-{code}", seats, "friendly", mode_marker(n))
             c.execute("UPDATE game_rooms SET status = 'PLAYING', match_id = ? WHERE code = ?", (match_id, code))
             return done("start", {"message": "게임이 시작되었습니다.", "matchId": match_id}, matchId=match_id)
 
@@ -2455,6 +2473,8 @@ def players_of(body):
     s = str(raw).lower()
     if "poly" in s:
         return POLY_PLAYERS
+    if s in ("2v2", "team2", "team", str(TEAM2_PLAYERS)):
+        return TEAM2_PLAYERS
     if "v" in s and "ffa" not in s:          # "1v1" = 2명, "1v1v1v1" = 4명
         n = s.count("v") + 1
     else:
@@ -2466,7 +2486,7 @@ def players_of(body):
 
 
 def format_name(n):
-    return "poly" if is_poly(n) else "1v1" if n == 2 else f"ffa{n}"
+    return "poly" if is_poly(n) else "2v2" if is_team2(n) else "1v1" if n == 2 else f"ffa{n}"
 
 
 def bot_seat(rating):
@@ -2484,7 +2504,7 @@ def fill_bots(seats, n, rating):
 def create_match_session(room, seats, mode="ranked", max_players=None):
     """게임 방(match_sessions) + 자리 표(match_session_players). 같은 사람의 끝나지 않은 예전 방은 취소.
     seats = 자리 순서대로 [{player_id (봇은 None), bot_name, bot_rating}], 첫 자리(player1)는 사람.
-    max_players: 다인전이면 POLY_PLAYERS (모드 표시), 아니면 자리 수"""
+    max_players: 다인전 · 2대2 면 모드 표시 (mode_marker), 아니면 자리 수"""
     n = len(seats)
     ids = [s["player_id"] for s in seats if s["player_id"]]
     p2 = next((s["player_id"] for s in seats[1:] if s["player_id"]), None)
@@ -2622,14 +2642,15 @@ def matchmaking_status(pid, bot_timeout):
         others = sorted((q for q in MATCH_QUEUE if q["player_id"] != pid and q.get("max_players", 2) == n and
                          abs(q["rating"] - entry["rating"]) <= max(window, 50 + 15 * (now - q["joined_at"]))),
                         key=lambda q: q["joined_at"])
-        if len(others) >= n - 1 or elapsed >= bot_timeout:
-            group = sorted([entry] + others[:n - 1], key=lambda q: q["joined_at"])   # 먼저 기다린 사람이 첫 자리
+        need = seats_of(n)
+        if len(others) >= need - 1 or elapsed >= bot_timeout:
+            group = sorted([entry] + others[:need - 1], key=lambda q: q["joined_at"])   # 먼저 기다린 사람이 첫 자리
             ids = {q["player_id"] for q in group}
             MATCH_QUEUE[:] = [q for q in MATCH_QUEUE if q["player_id"] not in ids]
             seats = [{"player_id": q["player_id"], "bot_name": "", "bot_rating": 0} for q in group]
             fill_bots(seats, seat_target(n, len(group)), sum(q["rating"] for q in group) / len(group))
             room = f"{'BOT' if len(group) == 1 else 'RANK'}-{uuid.uuid4().hex[:6].upper()}"
-            fmt = POLY_PLAYERS if is_poly(n) else None
+            fmt = mode_marker(n)
             mid = create_match_session(room, seats, "ranked", fmt)
             with get_db() as conn:
                 members = session_members(conn, mid)
@@ -2639,7 +2660,7 @@ def matchmaking_status(pid, bot_timeout):
             return matched_payload(seats, pid, room, mid, members, fmt)
         return {"state": "searching", "elapsedSeconds": int(elapsed), "ratingWindow": int(window),
                 "botTimeout": bot_timeout, "queueSize": sum(1 for q in MATCH_QUEUE if q.get("max_players", 2) == n),
-                "maxPlayers": n, "format": format_name(n), "playersNeeded": n, "playersFound": min(n, 1 + len(others))}
+                "maxPlayers": n, "format": format_name(n), "playersNeeded": need, "playersFound": min(need, 1 + len(others))}
 
 
 def room_count(c, code):
@@ -2873,7 +2894,7 @@ def lan_addresses():
 # ─────────────────────────────────────────────────────────────────────────────
 GAME_SERVER_DIR = os.path.join(os.path.dirname(SERVER_DIR), "Builds", "Server")
 GAME_SERVER_EXE = "SpellboundServer.exe"
-GAME_SERVER_MODES = (("-ffa", "server.log"), ("-duel", "server_1v1.log"), ("-polygon", "server_poly.log"))   # 서버 하나가 한 종류만 연다
+GAME_SERVER_MODES = (("-ffa", "server.log"), ("-duel", "server_1v1.log"), ("-polygon", "server_poly.log"), ("-team2", "server_2v2.log"))   # 서버 하나가 한 종류만 연다
 
 
 def _job_that_ends_with_me():
@@ -2927,9 +2948,23 @@ def start_game_servers():
         print("    - 게임 서버: 이미 켜져 있어 그대로 둡니다")
         return
     adopt = _job_that_ends_with_me()
-    for mode, log in GAME_SERVER_MODES:
+    modes = [m for m in GAME_SERVER_MODES if _build_knows(m[0])]
+    for mode, log in modes:
         threading.Thread(target=_keep_game_server, args=(exe, mode, log, adopt), daemon=True).start()
-    print("    - 게임 서버: 4인 개인전 · 1:1 · 다인전을 창 없이 켰습니다 (이 창을 닫으면 같이 꺼집니다)")
+    print(f"    - 게임 서버: {' · '.join(m for m, _ in modes)} 를 창 없이 켰습니다 (이 창을 닫으면 같이 꺼집니다)")
+    if len(modes) < len(GAME_SERVER_MODES):
+        print("      (예전 서버 빌드라 2대2(-team2) 서버는 켜지 않았습니다 — Unity 메뉴 Spellbound > Build > PC Server 로 다시 빌드)")
+
+
+def _build_knows(mode):
+    """예전 서버 빌드는 모르는 인자를 무시하고 4인 개인전으로 켜져 진짜 4인 서버와 세션이 겹친다 — 빌드의 코드에 그 인자가 있는지 본다"""
+    if mode != "-team2":
+        return True
+    try:
+        with open(os.path.join(GAME_SERVER_DIR, "SpellboundServer_Data", "Managed", "Assembly-CSharp.dll"), "rb") as f:
+            return mode.encode("utf-16-le") in f.read()
+    except OSError:
+        return True   # IL2CPP 등 확인할 수 없으면 켠다
 
 
 def main():

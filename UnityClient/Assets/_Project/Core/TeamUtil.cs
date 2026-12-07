@@ -9,6 +9,7 @@
 //   4(Seat4)  2(Seat2)      · 맞은편끼리 Home ↔ Away, Seat2 ↔ Seat4 (1:1 은 Home · Away 만 쓴다)
 //        3(Away)
 // 다인전(정N각형)은 Seat5 · Seat6 까지 최대 6자리를 쓰고, 링은 자리 번호(1 Home · 2 Seat2 · 3 Away · 4 Seat4 · 5 · 6) 순이다.
+// 2대2 팀전(Pairs)은 1:1 전장을 그대로 쓰고 Seat2 = Home 의 짝, Seat4 = Away 의 짝이다 — 짝은 같은 발판 · 구조물 · 유닛 편(Side)을 쓴다.
 
 using SpellboundVR.Contracts;
 
@@ -20,10 +21,32 @@ namespace SpellboundVR.Core
         public const int TeamCount = 6;
         public const int ColumnCount = 3;
 
-        /// <summary>맞은편 자리 (1:1 의 상대)</summary>
-        public static Team Opponent(Team team)
+        /// <summary>2대2 팀전 중인가 — ArenaGeometry 가 경기 종류에 맞춰 켠다</summary>
+        // shortcut: 프로세스에 하나뿐이라 한 프로세스에서 1:1 · 2대2 시뮬레이션을 동시에 돌리면 틀린다 (지금은 경기가 프로세스마다 하나). 동시에 돌려야 하면 ArenaGeometry 로 옮긴다
+        public static bool Pairs;
+
+        /// <summary>편 — 2대2 에서 Seat2 → Home, Seat4 → Away (구조물 · 유닛 주인 · 시점 방향). 다른 경기는 그대로</summary>
+        public static Team Side(Team team) => !Pairs ? team : team == Team.Seat2 ? Team.Home : team == Team.Seat4 ? Team.Away : team;
+
+        /// <summary>2대2 짝 (Home ↔ Seat2, Away ↔ Seat4)</summary>
+        public static Team Partner(Team team)
         {
             switch (team)
+            {
+                case Team.Home: return Team.Seat2;
+                case Team.Seat2: return Team.Home;
+                case Team.Away: return Team.Seat4;
+                default: return Team.Away;
+            }
+        }
+
+        /// <summary>같은 편인가 (자기 자신 포함, 2대2 는 짝도)</summary>
+        public static bool Allied(Team a, Team b) => Side(a) == Side(b);
+
+        /// <summary>맞은편 자리 (1:1 의 상대, 2대2 는 상대 편의 대표 Home · Away)</summary>
+        public static Team Opponent(Team team)
+        {
+            switch (Side(team))
             {
                 case Team.Home: return Team.Away;
                 case Team.Away: return Team.Home;
@@ -77,20 +100,20 @@ namespace SpellboundVR.Core
         public static int ToWorldColumn(Team viewer, Column localColumn)
         {
             int c = (int)localColumn;
-            return viewer == Team.Away ? 2 - c : c;
+            return Side(viewer) == Team.Away ? 2 - c : c;
         }
 
         public static Column ToLocalColumn(Team viewer, int worldColumn)
         {
             if (worldColumn < 0) worldColumn = 0;
             if (worldColumn > 2) worldColumn = 2;
-            return (Column)(viewer == Team.Away ? 2 - worldColumn : worldColumn);
+            return (Column)(Side(viewer) == Team.Away ? 2 - worldColumn : worldColumn);
         }
 
         public static int ToWorldDirection(Team viewer, sbyte localDirection)
         {
             int d = localDirection < 0 ? -1 : (localDirection > 0 ? 1 : 0);
-            return viewer == Team.Away ? -d : d;
+            return Side(viewer) == Team.Away ? -d : d;
         }
 
         public static string ColumnLabel(Column c)

@@ -93,7 +93,7 @@ namespace SpellboundVR.Combat
                 case MinionKind.AxeOrc:
                     // 미니언 3~4기를 한 번에 베는 탱커형 근접 (도끼 휘두르기 반경 2.4m)
                     d.IsSummon = true;
-                    d.MaxHp = 850f; d.Damage = 58f; d.AttackInterval = 1.6f; d.AttackRange = 1.5f;
+                    d.MaxHp = 700f; d.Damage = 46f; d.AttackInterval = 1.6f; d.AttackRange = 1.5f;
                     d.MoveSpeed = 1.65f; d.DetectRange = 7f; d.BodyRadius = 0.8f;
                     d.SplashRadius = 2.4f; d.StructureDamageMultiplier = 1.5f; d.TowerTargetPriority = 0;
                     d.Lifetime = 36f;
@@ -101,7 +101,7 @@ namespace SpellboundVR.Combat
                 case MinionKind.Dragon:
                     // 공중 원거리 화염 (작은 범위)
                     d.IsSummon = true;
-                    d.MaxHp = 500f; d.Damage = 42f; d.AttackInterval = 2.15f; d.AttackRange = 6f;
+                    d.MaxHp = 400f; d.Damage = 34f; d.AttackInterval = 2.15f; d.AttackRange = 6f;
                     d.MoveSpeed = 2f; d.DetectRange = 9f; d.BodyRadius = 0.8f;
                     d.SplashRadius = 1.5f; d.FlightHeight = 3.5f; d.TowerTargetPriority = 1;
                     d.Lifetime = 34f;
@@ -116,7 +116,7 @@ namespace SpellboundVR.Combat
                 case MinionKind.Turret:
                     // 타워(초당 88, 사거리 7)보다 약간 약한 고정 포탑
                     d.IsStructure = true;
-                    d.MaxHp = 700f; d.Damage = 46f; d.AttackInterval = 1.1f; d.AttackRange = 7f;
+                    d.MaxHp = 560f; d.Damage = 38f; d.AttackInterval = 1.1f; d.AttackRange = 7f;
                     d.MoveSpeed = 0f; d.DetectRange = 7f; d.BodyRadius = 0.7f;
                     d.Lifetime = 36f;
                     break;

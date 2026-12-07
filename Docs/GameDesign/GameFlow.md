@@ -3,7 +3,7 @@
 접속부터 결과까지 한 판이 어떻게 흘러가는지 정리한 문서. 화면 번호(C01~C13)는 `UnityClient/Assets/_Project/UI/` 폴더와 같다.
 **6장 전투는 1:1 기준이다.** 기본 모드인 4인 개인전에서 달라지는 규칙은 [`Ffa4.md`](../Battle/Ffa4.md), 전장은 [`ArenaCoordinateSpec.md`](../Input/ArenaCoordinateSpec.md).
 수치는 실제 설정 파일 값이다 — 경기 규칙 `UnityClient/Assets/_Project/Core/Data/MatchRuleConfig.asset`, 스킬 `SpellDefinition` SO, 레이팅 · 매칭은 서버 관리자 설정(`Backend/wow_server.py` 기본값).
-규칙의 근거와 자세한 설명은 [`Spellbound_VR_Master_Prompt_v6.0.md`](../../Spellbound_VR_Master_Prompt_v6.0.md)(이하 "마스터 프롬프트")를 따른다.
+규칙의 근거와 자세한 설명은 [`Spellbound_VR_Master_Prompt_v6.0.md`](Spellbound_VR_Master_Prompt_v6.0.md)(이하 "마스터 프롬프트")를 따른다.
 
 ---
 
@@ -235,7 +235,7 @@ C13 결과 ── 전적 저장 · 레이팅 ── 다시 대전 / 로비로 (�
 | `LocalVsBot` | 한 기기 안에서 서버 시뮬레이션 + 봇 — 헤드셋 · 서버 없이 개발 |
 | `DedicatedServer` + `FusionClient` | PC 서버가 판정 권한을 갖고 VR 클라이언트 2대(또는 에디터)가 접속하는 실제 대전 |
 
-PC로 전투를 테스트하는 방법과 F1~F8 시나리오 · Alt 봇 조종 키는 [`MANUAL_TODO.md`](../../MANUAL_TODO.md) §12, [`Docs/Bot/ManualControlKeys.md`](../Bot/ManualControlKeys.md).
+PC로 전투를 테스트하는 방법과 F1~F8 시나리오 · Alt 봇 조종 키는 [`MANUAL_TODO.md`](../MANUAL_TODO.md) §12, [`Docs/Bot/ManualControlKeys.md`](../Bot/ManualControlKeys.md).
 
 ---
 

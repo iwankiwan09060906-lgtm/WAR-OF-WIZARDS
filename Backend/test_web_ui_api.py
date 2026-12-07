@@ -306,6 +306,7 @@ def run_checks(unity):
 
     ffa_checks(admin["accessToken"])
     poly_checks(admin["accessToken"])
+    team2_checks(admin["accessToken"])
     # auto 는 로컬 VLM 서버(8790)가 켜져 있으면 그걸 쓴다 → 검사는 이 PC 의 llama-server 와 상관없게 닿지 않는 주소로
     call("PUT", "/api/admin/configs/ai.local_url", {"value": "http://127.0.0.1:9/v1"}, admin["accessToken"])
     ai_checks(tok)
@@ -378,6 +379,54 @@ def poly_checks(admin_tok):
     cur = call("GET", "/api/match/current", token=tk[1])[1]["match"]
     check("2명으로 시작하면 봇 1명을 더해 3자리", st == 200 and r["matchId"] > 0 and len(cur["players"]) == 3 and cur["format"] == "poly")
     call("PUT", "/api/admin/configs/matchmaking.bot_timeout", {"value": "30"}, admin_tok)
+
+
+def team2_checks(admin_tok):
+    print("[2대2 팀전: 4자리 · 모자라면 봇 · 승패 레이팅 · 친선 방]")
+    ps = [register(f"팀전{i}") for i in range(5)]
+    tk = [p["accessToken"] for p in ps]
+    call("PUT", "/api/admin/configs/matchmaking.bot_timeout", {"value": "30"}, admin_tok)
+    st, r, _ = call("POST", "/api/matchmaking/queue", {"players": 5}, tk[0])        # Unity 는 인원 5 를 2대2 표시로 보낸다
+    check("2대2 큐 등록 (players 5 → format 2v2 · 4명)", st == 200 and r["format"] == "2v2" and r["playersNeeded"] == 4, str(r))
+    call("POST", "/api/matchmaking/queue", {"players": 4}, tk[1])                   # 4인 개인전 큐와 섞이지 않는다
+    s0 = call("GET", "/api/matchmaking/status", token=tk[0])[1]
+    check("혼자면 2대2 탐색 중", s0["state"] == "searching" and s0["format"] == "2v2" and s0["playersNeeded"] == 4, str(s0))
+    call("DELETE", "/api/matchmaking/queue", token=tk[1])
+
+    for t in tk[1:4]:
+        call("POST", "/api/matchmaking/queue", {"format": "2v2"}, t)
+    ms = [call("GET", "/api/matchmaking/status", token=t)[1] for t in tk[:4]]
+    check("4명이 모이면 봇 없이 2대2", all(m["state"] == "matched" and m["format"] == "2v2" for m in ms)
+          and len({m["matchId"] for m in ms}) == 1 and all(len(m["opponents"]) == 3 and not any(o["bot"] for o in m["opponents"]) for m in ms), str(ms[0]))
+    mid = ms[0]["matchId"]
+    for t in tk[:4]:
+        call("POST", f"/api/match/{mid}/join", {}, t)
+    w = call("POST", f"/api/match/{mid}/result", {"result": "WIN"}, tk[0])[1]["match"]
+    l = call("POST", f"/api/match/{mid}/result", {"result": "LOSE"}, tk[1])[1]["match"]
+    check("2대2 랭킹전 레이팅은 승 · 패로 (1:1 과 같은 ±)", w["ratingDelta"] > 0 and l["ratingDelta"] == -w["ratingDelta"], f"{w} {l}")
+    for t in tk[2:4]:
+        call("POST", f"/api/match/{mid}/leave", {}, t)
+
+    call("PUT", "/api/admin/configs/matchmaking.bot_timeout", {"value": "1"}, admin_tok)
+    call("POST", "/api/matchmaking/queue", {"format": "2v2"}, tk[4])
+    time.sleep(1.2)
+    m = call("GET", "/api/matchmaking/status", token=tk[4])[1]
+    check("혼자면 시간 초과 뒤 봇 3명으로 4자리", m["state"] == "matched" and m["format"] == "2v2"
+          and len(m["opponents"]) == 3 and all(o["bot"] for o in m["opponents"]), str(m))
+    call("POST", f"/api/match/{m['matchId']}/leave", {}, tk[4])
+    call("PUT", "/api/admin/configs/matchmaking.bot_timeout", {"value": "30"}, admin_tok)
+
+    st, room, _ = call("POST", "/api/rooms", {"players": 5}, tk[0])
+    code = room["code"]
+    check("2대2 친선전 방", st == 200 and room["format"] == "2v2", str(room))
+    for t in tk[1:4]:
+        call("POST", f"/api/rooms/{code}/join", {}, t)
+        call("POST", f"/api/rooms/{code}/ready", {"ready": True}, t)
+    st, _, _ = call("POST", f"/api/rooms/{code}/join", {}, tk[4])
+    check("2대2 방은 4명에서 꽉 찬다", st == 400)
+    st, r, _ = call("POST", f"/api/rooms/{code}/start", {}, tk[0])
+    cur = call("GET", "/api/match/current", token=tk[1])[1]["match"]
+    check("2대2 친선전 시작 → 4자리 게임 방", st == 200 and r["matchId"] > 0 and len(cur["players"]) == 4 and cur["format"] == "2v2", str(cur.get("format")))
 
 
 def ffa_checks(admin_tok):

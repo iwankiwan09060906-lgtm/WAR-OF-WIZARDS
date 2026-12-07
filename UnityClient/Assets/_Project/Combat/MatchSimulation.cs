@@ -267,9 +267,9 @@ namespace SpellboundVR.Combat
         {
             var p = Players[(int)team];
             if (!p.Present) return;
-            if (_phase == MatchPhase.Playing && !Arena.IsDuel)
+            if (_phase == MatchPhase.Playing && (!Arena.IsDuel || Arena.IsTeam2))
             {
-                // 개인전: 경기는 계속 — 살아 있으면 그 자리를 봇이 잇고, 이미 탈락했으면 관전을 그만둔 것
+                // 개인전 · 2대2: 경기는 계속 — 살아 있으면 그 자리를 봇이 잇고, 이미 탈락했으면 관전을 그만둔 것
                 if (!p.IsHuman) return;
                 if (p.Eliminated) p.Connected = false;
                 else TakeOverWithBot(team);
@@ -289,6 +289,15 @@ namespace SpellboundVR.Combat
         /// <summary>기권 — 1:1 은 연결 끊김과 같은 패배, 개인전은 지금 순위로 그 사람만 탈락 (자리를 봇이 잇지 않고, 관전 없이 떠난다)</summary>
         public void Forfeit(Team team)
         {
+            if (Arena.IsTeam2)
+            {
+                // 2대2: 기권하면 그 편이 진다 (짝도 함께 쓰러진다)
+                if (_phase != MatchPhase.Playing) return;
+                Players[(int)team].Hp = 0f;
+                Players[(int)TeamUtil.Partner(team)].Hp = 0f;
+                Players[(int)team].Connected = false;
+                return;
+            }
             if (Arena.IsDuel)
             {
                 NotifyDisconnected(team);
@@ -446,7 +455,10 @@ namespace SpellboundVR.Combat
             _waves.Tick(this, dt);
             for (int i = 0; i < Units.Length; i++) MinionAI.Tick(this, Units[i], dt);
             for (int t = 0; t < Arena.TeamCount; t++)
+            {
+                if (TeamUtil.Side((Team)t) != (Team)t) continue; // 2대2 짝은 편의 타워를 같이 쓴다 (두 번 쏘지 않게)
                 for (int c = 0; c < TeamUtil.ColumnCount; c++) TowerAI.Tick(this, Defense.Tower((Team)t, (Column)c), dt);
+            }
             _regen.Tick(this, dt);
             CleanupDeadUnits();
 
@@ -456,7 +468,8 @@ namespace SpellboundVR.Combat
                 TickFfaResult();
                 return;
             }
-            var outcome = MatchResultResolver.Evaluate(Players[0], Players[1], _matchTime, Rules);
+            if (Arena.IsTeam2) TickStorm(dt); // 2대2 도 편마다 HP 가 두 배라 마나 폭풍으로 끝을 낸다 (BotLab team2test)
+            var outcome = Arena.IsTeam2 ? EvaluateTeams() : MatchResultResolver.Evaluate(Players[0], Players[1], _matchTime, Rules);
             if (outcome.Decided) EndMatch(outcome);
             else if (PracticeTimeLimit > 0f && _matchTime >= PracticeTimeLimit)
                 EndMatch(new MatchOutcome { Decided = true, Winner = MatchWinner.Draw, Reason = MatchEndReason.Draw });
@@ -617,7 +630,7 @@ namespace SpellboundVR.Combat
         // ── 마나 폭풍 (4인 개인전 후반) ───────────────────────
 
         /// <summary>폭풍까지 남은 초, 시작했으면 0, 1:1 은 -1</summary>
-        public float StormIn => Arena.IsDuel ? -1f : Mathf.Max(0f, Rules.StormStartSeconds - _matchTime);
+        public float StormIn => Arena.IsDuel && !Arena.IsTeam2 ? -1f : Mathf.Max(0f, Rules.StormStartSeconds - _matchTime);
 
         private void TickStorm(float dt)
         {
@@ -630,7 +643,8 @@ namespace SpellboundVR.Combat
             for (int t = 0; t < Arena.TeamCount; t++)
             {
                 var team = (Team)t;
-                if (!IsPlayerAlive(team)) continue;
+                if (TeamUtil.Side(team) != team || !IsPlayerAlive(team)) continue; // 2대2: HP · 구조물을 같이 쓰니 편마다 한 번
+                Resolver.ResolveStorm(TeamUtil.PlayerId(team), playerDamage);
                 if (Defense.TowerAlive(team))
                 {
                     for (int c = 0; c < TeamUtil.ColumnCount; c++)
@@ -643,7 +657,6 @@ namespace SpellboundVR.Combat
                 {
                     Resolver.ResolveStorm(Defense.Nexus(team).Id, Rules.StormStructureDamage);
                 }
-                Resolver.ResolveStorm(TeamUtil.PlayerId(team), playerDamage);
             }
         }
 
@@ -737,6 +750,21 @@ namespace SpellboundVR.Combat
                     break;
                 }
             }
+        }
+
+        // ── 2대2 팀전 ─────────────────────────────────────────
+
+        /// <summary>
+        /// 2대2: 짝은 HP 하나를 같이 쓰므로(ShareHp) 그 HP 가 0 이 된 편이 진다 (같은 틱이면 무승부).
+        /// 사람이 나가면 그 자리를 봇이 잇고(NotifyDisconnected), 기권은 그 편 전체 패배(Forfeit). AFK 는 짝이 계속 싸우므로 보지 않는다
+        /// </summary>
+        private MatchOutcome EvaluateTeams()
+        {
+            bool homeDown = !Players[(int)Team.Home].Alive && !Players[(int)Team.Seat2].Alive;
+            bool awayDown = !Players[(int)Team.Away].Alive && !Players[(int)Team.Seat4].Alive;
+            if (!homeDown && !awayDown) return default;
+            if (homeDown && awayDown) return new MatchOutcome { Decided = true, Winner = MatchWinner.Draw, Reason = MatchEndReason.Draw };
+            return new MatchOutcome { Decided = true, Winner = homeDown ? MatchWinner.Away : MatchWinner.Home, Reason = MatchEndReason.PlayerDeath };
         }
 
         // ── 다인전 링 ─────────────────────────────────────────
@@ -960,7 +988,8 @@ namespace SpellboundVR.Combat
             _stormTimer = 0f;
             _stormTicks = 0;
             for (int i = 0; i < Units.Length; i++) Units[i].Deactivate();
-            for (int t = 0; t < Players.Length; t++) Players[t].ResetForMatch(Rules.PlayerMaxHp, Rules.BaseAccuracy);
+            float maxHp = Arena.IsTeam2 ? Rules.PlayerMaxHp * 2f : Rules.PlayerMaxHp; // 2대2: 짝 두 명의 HP 를 합친 한 덩어리
+            for (int t = 0; t < Players.Length; t++) Players[t].ResetForMatch(maxHp, Rules.BaseAccuracy);
             RefreshRing();
             ResetStructures();
         }
@@ -972,6 +1001,7 @@ namespace SpellboundVR.Combat
             {
                 var s = Structures[i];
                 bool used = s.IsNexus || (!Arena.IsPolygon && (s.Column == Column.Center || !Arena.IsDuel)); // 왼쪽 · 오른쪽 타워는 4인 개인전 전용
+                if (TeamUtil.Side(s.Team) != s.Team) used = false; // 2대2 짝(Seat2 · Seat4)은 편의 구조물을 같이 쓴다
                 s.Reset(!used ? 0f : s.IsNexus ? Rules.NexusMaxHp : Rules.TowerMaxHp,
                         s.IsNexus ? Arena.StructurePosition(s.Team, true) : Arena.TowerPosition(s.Team, s.Column), Rules.StructureRadius);
                 if (!used || !Arena.HasTeam(s.Team)) s.Alive = false; // 이 경기에서 쓰지 않는 자리
@@ -988,6 +1018,7 @@ namespace SpellboundVR.Combat
         public bool SpawnUnit(Team team, MinionDefinition def, int lane, Vector2 position, float hpMultiplier, out int unitId)
         {
             unitId = 0;
+            team = TeamUtil.Side(team); // 2대2 짝이 부른 유닛은 편의 유닛
             for (int i = 0; i < Units.Length; i++)
             {
                 var u = Units[i];
@@ -1089,6 +1120,7 @@ namespace SpellboundVR.Combat
             if (_phase != MatchPhase.Playing) return;
             var p = Players[(int)team];
             p.Hp = Mathf.Clamp(hp, 0f, p.MaxHp);
+            if (Arena.IsTeam2) ShareHp(p);
         }
 
         public void DebugForceScalingStage()

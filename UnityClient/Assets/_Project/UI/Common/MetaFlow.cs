@@ -99,6 +99,7 @@ namespace SpellboundVR.UI
             _ui.Register(MetaScreenId.Countdown, new CountdownScreen());
             _ui.Register(MetaScreenId.Result, new ResultScreen());
             _ui.Register(MetaScreenId.Tutorial, new TutorialScreen());
+            _ui.Register(MetaScreenId.Intro, new IntroScreen());
             _ui.Register(MetaScreenId.BattleMenu, new BattleMenuScreen());
             MetaState.ApplySettings();
             BackendClient.OnUnauthorized += HandleUnauthorized;
@@ -180,7 +181,8 @@ namespace SpellboundVR.UI
         public void ShowEntry()
         {
             var screen = EntryScreen;
-            _ui.Go(screen);
+            // 처음 로그인한 계정: 인트로 영상 → 튜토리얼 (기존 계정은 바로 로비)
+            _ui.Go(screen == MetaScreenId.Tutorial ? MetaScreenId.Intro : screen);
             if (screen == MetaScreenId.Lobby && !MetaState.Offline) AuthService.CompleteTutorial();
         }
 
@@ -308,7 +310,7 @@ namespace SpellboundVR.UI
             _lastHp[i] = current;
             if (prev < 0 || current >= prev || Phase != MatchPhase.Playing) return;
             if (_events != null && team == _events.LocalTeam) _damageTaken += prev - current;
-            else if (_events != null && _events.Arena.IsDuel) _damageDealt += prev - current;
+            else if (_events != null && _events.Arena.IsDuel && !_events.Arena.IsTeam2) _damageDealt += prev - current;
         }
 
         private void HandleMatchEnded(MatchResult result, MatchEndReason reason, float duration)
@@ -322,14 +324,15 @@ namespace SpellboundVR.UI
             var ctx = MetaState.Match ?? new MatchContext();
             bool skillTest = string.IsNullOrEmpty(ctx.Mode);
             bool ffa = _events != null && !_events.Arena.IsDuel;
+            bool team2 = _events != null && _events.Arena.IsTeam2;
             int place = !ffa ? 0 : result == MatchResult.Win ? 1 : _events.LocalPlace;
-            if (ffa) _damageDealt = _events.LocalDamageDealt;
+            if (ffa || team2) _damageDealt = _events.LocalDamageDealt; // 남의 피해가 섞이지 않게 서버가 센 내 피해
             MetaState.LastMatch = new MatchRecord
             {
                 Result = result,
-                Reason = _forfeited && result == MatchResult.Lose ? "경기 중 기권했습니다." : ffa ? FfaReasonText(result, place) : ReasonText(result, reason),
+                Reason = _forfeited && result == MatchResult.Lose ? "경기 중 기권했습니다." : ffa ? FfaReasonText(result, place) : team2 ? TeamReasonText(result, reason) : ReasonText(result, reason),
                 Place = place,
-                Players = ffa && _events.Latest != null ? _events.Latest.PresentCount() : ctx.Players, // 다인전은 모인 인원
+                Players = ffa && _events.Latest != null ? _events.Latest.PresentCount() : team2 ? 4 : ctx.Players, // 다인전은 모인 인원
                 DurationSec = duration,
                 Casts = _casts,
                 DamageDealt = _damageDealt,
@@ -466,6 +469,12 @@ namespace SpellboundVR.UI
             if (result == MatchResult.Win) return "마지막까지 살아남았습니다!";
             if (result == MatchResult.Draw) return "모두 함께 쓰러졌습니다.";
             return place + "위로 탈락했습니다.";
+        }
+
+        private static string TeamReasonText(MatchResult result, MatchEndReason reason)
+        {
+            if (reason != MatchEndReason.PlayerDeath) return ReasonText(result, reason);
+            return result == MatchResult.Win ? "상대 편 두 마법사를 모두 쓰러뜨렸습니다." : "우리 편 두 마법사가 모두 쓰러졌습니다.";
         }
 
         private static string ReasonText(MatchResult result, MatchEndReason reason)

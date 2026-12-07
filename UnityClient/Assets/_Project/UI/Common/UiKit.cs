@@ -150,7 +150,7 @@ namespace SpellboundVR.UI
         {
             var rt = VBox(parent, spacing, pad, TextAnchor.UpperLeft, name);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = UiTheme.Cut(fill ?? UiTheme.Panel2, border ?? UiTheme.Line, 0, 1);
+            img.sprite = UiTheme.Cut(fill ?? UiTheme.Panel2, border ?? UiTheme.Line, 14, 2);
             img.type = Image.Type.Sliced;
             img.raycastTarget = true; // 카드 위 빈 곳 클릭이 뒤로 새지 않게
             return rt;
@@ -160,7 +160,7 @@ namespace SpellboundVR.UI
         {
             var rt = HBox(parent, spacing, pad, TextAnchor.MiddleLeft, name);
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = UiTheme.Cut(fill ?? UiTheme.Panel2, border ?? UiTheme.Line, 0, 1);
+            img.sprite = UiTheme.Cut(fill ?? UiTheme.Panel2, border ?? UiTheme.Line, 14, 2);
             img.type = Image.Type.Sliced;
             return rt;
         }
@@ -191,6 +191,16 @@ namespace SpellboundVR.UI
             var t = Label(parent, text, size, color ?? UiTheme.Text, true, align, "Display");
             if (!UiTheme.HasHangul(text)) { t.font = UiTheme.Display; t.fontStyle = FontStyle.Bold; }
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            if (glow)
+            {
+                // 빛 번짐 흉내: 같은 색 반투명 외곽선 + 아래 그림자
+                var o = t.gameObject.AddComponent<Outline>();
+                o.effectColor = UiTheme.Alpha(color ?? UiTheme.Purple, 0.28f);
+                o.effectDistance = new Vector2(3f, 3f);
+                var sh = t.gameObject.AddComponent<Shadow>();
+                sh.effectColor = UiTheme.Alpha(color ?? UiTheme.Purple, 0.22f);
+                sh.effectDistance = new Vector2(0f, -4f);
+            }
             return t;
         }
 
@@ -198,7 +208,7 @@ namespace SpellboundVR.UI
         public static Text Kicker(Transform parent, string text, Color? color = null, TextAnchor align = TextAnchor.MiddleLeft, int size = 16)
         {
             bool hangul = UiTheme.HasHangul(text);
-            var spaced = text;
+            var spaced = hangul ? text : string.Join(" ", text.ToUpperInvariant().ToCharArray());
             var t = Label(parent, spaced, size, color ?? UiTheme.Text3, true, align, "Kicker");
             if (!hangul) t.font = UiTheme.Display;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -253,14 +263,14 @@ namespace SpellboundVR.UI
             switch (style)
             {
                 // primary: 반투명 보라 + 보라 테두리 + 코너 강조 (VRButton primary)
-                case BtnStyle.Play: img.sprite = UiTheme.Cut(UiTheme.Hex(0xc9a978), UiTheme.PlayHi, 0, 1); text = UiTheme.Bg0; break;
+                case BtnStyle.Play: img.sprite = UiTheme.Cut(new Color(0.30f, 0.14f, 0.62f, 0.62f), UiTheme.Alpha(UiTheme.Purple, 0.85f), 10, 2); text = UiTheme.Hex(0xede9fe); break;
                 // secondary: 반투명 청록
-                case BtnStyle.Info: img.sprite = UiTheme.Cut(UiTheme.Panel3, UiTheme.Cyan, 0, 1); text = UiTheme.Text; break;
+                case BtnStyle.Info: img.sprite = UiTheme.Cut(new Color(0.03f, 0.30f, 0.38f, 0.45f), UiTheme.Alpha(UiTheme.Cyan, 0.7f), 10, 2); text = UiTheme.Hex(0xcffafe); break;
                 case BtnStyle.Danger: img.sprite = UiTheme.Cut(new Color(0.45f, 0.08f, 0.10f, 0.4f), UiTheme.Alpha(UiTheme.Enemy, 0.7f), 10, 2); text = UiTheme.Hex(0xfecaca); break;
                 // ghost: 테두리만
-                case BtnStyle.Ghost: img.sprite = UiTheme.Cut(new Color(0f, 0f, 0f, 0.02f), UiTheme.Line2, 0, 1); text = UiTheme.PurplePale; break;
+                case BtnStyle.Ghost: img.sprite = UiTheme.Cut(new Color(0f, 0f, 0f, 0.02f), UiTheme.Alpha(UiTheme.Purple, 0.4f), 10, 2); text = UiTheme.PurplePale; break;
                 case BtnStyle.Text: img.sprite = UiTheme.Cut(new Color(0f, 0f, 0f, 0.01f), new Color(0f, 0f, 0f, 0.01f), 0, 1); text = UiTheme.CyanLight; break;
-                default: img.sprite = UiTheme.Cut(UiTheme.Panel3, UiTheme.Line2, 0, 1); text = UiTheme.Text; break;
+                default: img.sprite = UiTheme.Cut(UiTheme.Panel3, UiTheme.Line2, 10, 2); text = UiTheme.Text; break;
             }
             img.type = Image.Type.Sliced;
             var b = rt.gameObject.AddComponent<Button>();

@@ -20,7 +20,7 @@ namespace SpellboundVR.Presentation
 
         public static Color TeamColor(Contracts.Team team)
         {
-            switch (team)
+            switch (Core.TeamUtil.Side(team)) // 2대2 짝은 편의 색
             {
                 case Contracts.Team.Home: return HomeColor;
                 case Contracts.Team.Away: return AwayColor;

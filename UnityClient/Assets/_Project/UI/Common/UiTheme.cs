@@ -1,4 +1,9 @@
-// 메뉴 공통 팔레트와 글꼴, 패널 스프라이트.
+// 메타 UI(C01~C13) 디자인 토큰 — 팀 VR UI 프로토타입(Figma Make · React, 저장소 루트 UI/ — 2026-10-25 Unity 이식 후 삭제)과 같은 시각 언어.
+//   · 바탕: 거의 검은 남보라 #06060f + 가운데 보라 빛 번짐 + 천천히 도는 마법진 + 떠오르는 입자
+//   · 판: 반투명 짙은 보라(rgba 8,6,24,.85) + 얇은 보라 테두리 + 네 모서리 ㄱ자 강조선 (VRButton · 카드 공통)
+//   · 색: 보라 #7c3aed = 주요 행동, 청록 #06b6d4 = 정보 · 나, 빨강 #ef4444 = 상대 · 위험, 호박 #fbbf24 = 고위력, 주황 #f97316 · 초록 #4ade80 = 통계
+//   · 글꼴: 영문 제목 Cinzel (프로토타입 display), 한글 Noto Sans KR — 둘 다 SIL OFL, Resources/Fonts
+//   · 스킬 그림: Resources/SkillArt/circle(발동 마법진) · rune(그리는 룬) — 웹 Backend/static/assets/skills 와 같은 파일
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,34 +13,34 @@ namespace SpellboundVR.UI
     public static class UiTheme
     {
         // ── 색 (프로토타입 index.css · Tailwind 보라/청록 단계) ─────────────
-        public static readonly Color Bg0 = Hex(0x141819);
-        public static readonly Color Bg1 = Hex(0x1b2020);
-        public static readonly Color Bg2 = Hex(0x212625);
-        public static readonly Color Panel = Hex(0x202725);
-        public static readonly Color Panel2 = Hex(0x292e2a);
-        public static readonly Color Panel3 = Hex(0x343b35);
-        public static readonly Color Line = Hex(0x4d574e);
-        public static readonly Color Line2 = Hex(0x667262);
-        public static readonly Color InputWell = Hex(0x171d1b);
-        public static readonly Color Text = Hex(0xf2ead7);
-        public static readonly Color Text2 = Hex(0xd8cfb9);
-        public static readonly Color Text3 = Hex(0xb4aa94);
+        public static readonly Color Bg0 = Hex(0x06060f);
+        public static readonly Color Bg1 = Hex(0x0a0818);
+        public static readonly Color Bg2 = Hex(0x0d0b22);
+        public static readonly Color Panel = new Color(8 / 255f, 6 / 255f, 24 / 255f, 0.88f);
+        public static readonly Color Panel2 = new Color(18 / 255f, 12 / 255f, 44 / 255f, 0.88f);
+        public static readonly Color Panel3 = new Color(32 / 255f, 22 / 255f, 72 / 255f, 0.92f);
+        public static readonly Color Line = new Color(124 / 255f, 58 / 255f, 237 / 255f, 0.28f);
+        public static readonly Color Line2 = new Color(124 / 255f, 58 / 255f, 237 / 255f, 0.55f);
+        public static readonly Color InputWell = new Color(6 / 255f, 4 / 255f, 20 / 255f, 0.9f);
+        public static readonly Color Text = Hex(0xe8e4ff);
+        public static readonly Color Text2 = Hex(0xc8c0f0);
+        public static readonly Color Text3 = Hex(0x8b80c8);
 
-        public static readonly Color Purple = Hex(0xa78d62);
-        public static readonly Color PurpleLight = Hex(0xd5bb86);
-        public static readonly Color PurplePale = Hex(0xead8ac);
+        public static readonly Color Purple = Hex(0x7c3aed);
+        public static readonly Color PurpleLight = Hex(0xa78bfa);
+        public static readonly Color PurplePale = Hex(0xc4b5fd);
         /// <summary>주요 행동 (프로토타입 primary = 보라)</summary>
         public static readonly Color Play = Purple;
         public static readonly Color PlayHi = PurpleLight;
-        public static readonly Color PlayLo = Hex(0x685336);
-        public static readonly Color Cyan = Hex(0x5f8b82);
-        public static readonly Color CyanLight = Hex(0xa0c7b8);
-        public static readonly Color Cyan2 = Hex(0x395b55);
-        public static readonly Color Enemy = Hex(0xd77d6e);
-        public static readonly Color Amber = Hex(0xd7ae71);
-        public static readonly Color Orange = Hex(0xd49a72);
-        public static readonly Color Green = Hex(0xa0bb90);
-        public static readonly Color Gold = Hex(0xe4bc7d);
+        public static readonly Color PlayLo = Hex(0x5b21b6);
+        public static readonly Color Cyan = Hex(0x06b6d4);
+        public static readonly Color CyanLight = Hex(0x22d3ee);
+        public static readonly Color Cyan2 = Hex(0x0e7490);
+        public static readonly Color Enemy = Hex(0xef4444);
+        public static readonly Color Amber = Hex(0xfbbf24);
+        public static readonly Color Orange = Hex(0xf97316);
+        public static readonly Color Green = Hex(0x4ade80);
+        public static readonly Color Gold = Hex(0xfbbf24);
         public static readonly Color Silver = Hex(0xd9e2ec);
         public static readonly Color Bronze = Hex(0xe09f5e);
 
@@ -95,7 +100,7 @@ namespace SpellboundVR.UI
         /// accent(코너) > 0 이면 네 모서리에 밝은 ㄱ자 강조선을 그린다 (VRButton corner accents).
         /// 9-slice라 어떤 크기에도 늘어난다 (Image.type = Sliced). 시그니처는 예전 깎은 모서리 판과 같다.
         /// </summary>
-        public static Sprite Cut(Color fill, Color border, int accent = 0, int borderPx = 1)
+        public static Sprite Cut(Color fill, Color border, int accent = 12, int borderPx = 2)
         {
             string key = $"frame{ColorUtility.ToHtmlStringRGBA(fill)}{ColorUtility.ToHtmlStringRGBA(border)}{accent}_{borderPx}";
             if (s_sprites.TryGetValue(key, out var cached)) return cached;

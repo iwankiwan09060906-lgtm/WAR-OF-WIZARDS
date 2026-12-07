@@ -1330,7 +1330,7 @@ namespace SpellboundVR.Presentation
             if (!_units.TryGetValue(targetId, out var target) || target.Go == null) return;
             Vector3 from = tower.Root.position + Vector3.up * tower.MuzzleHeight;
             Vector3 to = target.Go.transform.position + Vector3.up * 0.6f;
-            FireShot(_shotPools[tower.Team == LocalTeam ? 0 : 1], from, to, targetId, 0f, towerShotSpeed);
+            FireShot(_shotPools[TeamUtil.Allied(tower.Team, LocalTeam) ? 0 : 1], from, to, targetId, 0f, towerShotSpeed);
             SoundManager.Play("SFX_TowerAttack", SoundVolume.Unit, from, 0.3f);
         }
 
@@ -1399,9 +1399,20 @@ namespace SpellboundVR.Presentation
                 ref var o = ref s.Players[(int)a.Team];
                 bool show = o.Present != 0 && a.Team != local && (int)a.Team != _hiddenAvatar &&
                             (!_arena.IsPolygon || _arena.HasTeam(a.Team)); // 다인전: 탈락한 자리는 전장에서 사라진다
+                Vector2 pos = _arena.PlayerPosition(a.Team, o.WorldColumn);
+                if (_arena.IsTeam2)
+                {
+                    // 2대2: 지금 보는 사람(나 · 관전 대상)과 같은 칸에 선 짝은 숨겨 시야를 가리지 않는다
+                    Team viewer = _hiddenAvatar >= 0 ? (Team)_hiddenAvatar : local;
+                    if (a.Team == TeamUtil.Partner(viewer) && o.WorldColumn == s.Players[(int)viewer].WorldColumn) show = false;
+                    // 같은 칸에 선 짝끼리는 Seat2 · Seat4 가 옆으로 비켜 서서 둘 다 보이게 (표시 전용)
+                    ref var mate = ref s.Players[(int)TeamUtil.Partner(a.Team)];
+                    if (TeamUtil.Side(a.Team) != a.Team && mate.Present != 0 && mate.WorldColumn == o.WorldColumn)
+                        pos += _arena.ColumnAxis(a.Team) * (_arena.ColumnSpacing * 0.3f);
+                }
                 if (a.Root.gameObject.activeSelf != show) a.Root.gameObject.SetActive(show);
                 if (!show) continue;
-                Vector3 target = _arena.ToWorld(_arena.PlayerPosition(a.Team, o.WorldColumn), PlatformHeight);
+                Vector3 target = _arena.ToWorld(pos, PlatformHeight);
                 a.Root.position = Vector3.Lerp(a.Root.position, target, 1f - Mathf.Exp(-20f * Time.deltaTime));
                 a.Root.rotation = _arena.FacingRotation(a.Team);
                 bool dead = o.Alive == 0;

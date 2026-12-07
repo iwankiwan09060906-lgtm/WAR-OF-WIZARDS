@@ -183,6 +183,19 @@ namespace SpellboundVR.Combat
             }
             arrival.TargetId = ctx.TargetId;
             arrival.AppliedDamage = sim.Resolver.ResolveDamage(ctx);
+            if (p.TargetsPlayer && p.Dodgeable && sim.Arena.IsTeam2)
+            {
+                // 2대2: 조준한 칸에 선 짝도 맞는다 (회피는 사람마다). 대상이 피하고 짝만 맞았으면 효과(S01 암전 등)는 짝에게
+                Team partner = TeamUtil.Partner(p.TargetTeam);
+                ctx.TargetId = TeamUtil.PlayerId(partner);
+                float second = sim.IsPlayerAlive(partner) ? sim.Resolver.ResolveDamage(ctx) : 0f;
+                if (arrival.AppliedDamage <= 0f && second > 0f)
+                {
+                    arrival.TargetTeam = partner;
+                    arrival.TargetId = ctx.TargetId;
+                    arrival.AppliedDamage = second;
+                }
+            }
             p.OnHit?.OnProjectileArrived(sim, arrival);
         }
 
@@ -195,7 +208,7 @@ namespace SpellboundVR.Combat
             for (int i = 0; i < _pool.Length; i++)
             {
                 var p = _pool[i];
-                if (!p.Active || !p.TargetsPlayer || p.TargetTeam != team || !p.Dodgeable) continue;
+                if (!p.Active || !p.TargetsPlayer || !TeamUtil.Allied(p.TargetTeam, team) || !p.Dodgeable) continue;
                 n++;
                 Vector2 target = sim.Arena.PlayerPosition(team, p.AimColumn);
                 float eta = Vector2.Distance(target, p.Position) / Mathf.Max(0.01f, p.Speed);

@@ -78,6 +78,14 @@ namespace SpellboundVR.Combat
             return u != null && u.IsRaged(_matchTime) ? u.RageDefense : 1f;
         }
 
+        /// <summary>2대2: 짝은 HP 하나를 같이 쓴다 — 바뀐 쪽의 HP 를 짝에게 그대로 옮긴다</summary>
+        private void ShareHp(PlayerState p)
+        {
+            var mate = Players[(int)TeamUtil.Partner(p.Team)];
+            mate.Hp = p.Hp;
+            mate.DeathPending |= p.DeathPending;
+        }
+
         public float ApplyHpChange(int targetId, float delta, Team sourceTeam)
         {
             if (TeamUtil.IsPlayerId(targetId))
@@ -87,6 +95,7 @@ namespace SpellboundVR.Combat
                 float old = p.Hp;
                 p.Hp = Mathf.Clamp(p.Hp + delta, 0f, p.MaxHp);
                 if (p.Hp <= 0f) p.DeathPending = true;
+                if (Arena.IsTeam2) ShareHp(p);
                 float changed = Mathf.Abs(p.Hp - old);
                 if (delta < 0f && sourceTeam != p.Team) Players[(int)sourceTeam].DamageDealt += changed;
                 return changed;
@@ -156,7 +165,12 @@ namespace SpellboundVR.Combat
 
         public Vector2 GetPlayerPosition(Team team) => Arena.PlayerPosition(team, Players[(int)team].WorldColumn);
 
-        public Team GetLaneTarget(Team caster, int lane) => Arena.LaneTarget(caster, lane);
+        public Team GetLaneTarget(Team caster, int lane)
+        {
+            Team target = Arena.LaneTarget(caster, lane);
+            // 2대2: 상대 편 대표가 쓰러졌으면 짝 (열을 노린 스킬은 SpellDamage.TargetCount 로 둘 다 본다)
+            return Arena.IsTeam2 && !IsPlayerAlive(target) ? TeamUtil.Partner(target) : target;
+        }
 
         public int GetAimColumn(Team caster, int lane)
         {
@@ -172,6 +186,7 @@ namespace SpellboundVR.Combat
         public int CollectEnemyUnitsInColumn(Team casterTeam, int worldColumn, List<int> results)
         {
             results.Clear();
+            casterTeam = TeamUtil.Side(casterTeam);
             var lane = Arena.GetLane(casterTeam, worldColumn);
             float half = Arena.LaneHalfWidth;
 
@@ -201,6 +216,7 @@ namespace SpellboundVR.Combat
         public int CollectEnemyUnitsInRadius(Team casterTeam, Vector2 center, float radius, List<int> results)
         {
             results.Clear();
+            casterTeam = TeamUtil.Side(casterTeam);
             for (int i = 0; i < Units.Length; i++)
             {
                 var u = Units[i];
@@ -214,6 +230,7 @@ namespace SpellboundVR.Combat
         public int CollectEnemyUnitsInLaneRect(Team casterTeam, in LaneFrame lane, float alongMin, float alongMax, float lateralHalf, List<int> results)
         {
             results.Clear();
+            casterTeam = TeamUtil.Side(casterTeam);
             for (int i = 0; i < Units.Length; i++)
             {
                 var u = Units[i];
@@ -230,6 +247,7 @@ namespace SpellboundVR.Combat
         public int CollectTeamUnits(Team team, bool includeStructures, List<int> results)
         {
             results.Clear();
+            team = TeamUtil.Side(team);
             for (int i = 0; i < Units.Length; i++)
             {
                 var u = Units[i];
@@ -365,6 +383,7 @@ namespace SpellboundVR.Combat
 
         public int FindTeamUnit(Team team, MinionKind kind)
         {
+            team = TeamUtil.Side(team);
             for (int i = 0; i < Units.Length; i++)
             {
                 var u = Units[i];
@@ -375,6 +394,7 @@ namespace SpellboundVR.Combat
 
         public int CountTeamUnits(Team team, MinionKind kind, out int oldestId)
         {
+            team = TeamUtil.Side(team);
             int count = 0;
             oldestId = 0;
             for (int i = 0; i < Units.Length; i++)

@@ -580,10 +580,10 @@ namespace SpellboundVR.UI
             _nexus[t] = nexusAlive;
             string who = Ffa ? TeamUtil.SeatNumber(team) + "번 " : "상대 ";
             if (Ffa && !Polygon) AnnounceLaneTowers(team);
-            else if (wasTower && !towerAlive) ShowMessage(team == Local ? "내 타워가 무너졌습니다!" : who + "타워 파괴!", UiTheme.Amber);
+            else if (wasTower && !towerAlive) ShowMessage(TeamUtil.Allied(team, Local) ? "내 타워가 무너졌습니다!" : who + "타워 파괴!", UiTheme.Amber);
             var s = _session.Events.Latest;
             bool eliminated = s != null && s.Players[t].Place != 0; // 탈락 알림을 덮지 않는다
-            if (wasNexus && !nexusAlive && !eliminated) ShowMessage(team == Local ? "내 넥서스가 무너졌습니다!" : who + "넥서스 파괴!", UiTheme.Orange);
+            if (wasNexus && !nexusAlive && !eliminated) ShowMessage(TeamUtil.Allied(team, Local) ? "내 넥서스가 무너졌습니다!" : who + "넥서스 파괴!", UiTheme.Orange);
         }
 
         /// <summary>개인전: 무너진 레인 타워 알림 — 어느 상대와의 레인이 뚫렸는지까지 말한다</summary>

@@ -4,6 +4,7 @@
 // 다인전(가운데를 채운 정N각형, ArenaGeometry.FilledPolygon): 살아 있는 상대 모두에게 레인마다 나온다.
 
 using SpellboundVR.Contracts;
+using SpellboundVR.Core;
 using UnityEngine;
 
 namespace SpellboundVR.Combat
@@ -36,7 +37,8 @@ namespace SpellboundVR.Combat
             for (int t = 0; t < sim.Arena.TeamCount; t++)
             {
                 var team = (Team)t;
-                if (sim.IsPlayerAlive(team)) SpawnWave(sim, team);
+                if (TeamUtil.Side(team) != team) continue; // 2대2: 웨이브는 편마다 하나 — 짝 중 한 명이라도 살아 있으면
+                if (sim.IsPlayerAlive(team) || (sim.Arena.IsTeam2 && sim.IsPlayerAlive(TeamUtil.Partner(team)))) SpawnWave(sim, team);
             }
         }
 

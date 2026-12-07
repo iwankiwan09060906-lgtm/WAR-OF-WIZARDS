@@ -146,7 +146,7 @@ MediaPipe 의 왼손 · 오른손 라벨은 넣어 준 그림 속 손 모양 그
 | S09 | 타워 버프 | # | H06 | 소환탑 | 집 |
 | S10 | 집중 | 위쪽 화살표 | | | |
 
-- 이름 · 룬 모양은 `Spellbound_VR_Master_Prompt_v6.0.md` §14.3 과 `Backend/static/assets/skills/rune_line/*.png` 기준이다 (이 표는 `wow_runes.SPELLS` 에서 만들었다). Unity 의 룬 모양은 `Assets/Art/Runes/Designs/*.png` · `RuneDesigns.cs` 와 같다.
+- 이름 · 룬 모양은 `Docs/GameDesign/Spellbound_VR_Master_Prompt_v6.0.md` §14.3 과 `Backend/static/assets/skills/rune_line/*.png` 기준이다 (이 표는 `wow_runes.SPELLS` 에서 만들었다). Unity 의 룬 모양은 `Assets/Art/Runes/Designs/*.png` · `RuneDesigns.cs` 와 같다.
 - 인식 방식: $P Point-Cloud. 획 방향 · 시작점과 상관없고, **회전은 구별한다** (U 와 ∩, W 와 화살표가 다른 룬).
   사람마다 기울이거나 찌그러뜨려 그리므로 룬마다 변형본과 비교한다. (Unity 클라이언트는 별도 인식기를 쓴다 — 마스터 프롬프트 §9.1)
 - 판정 기준: 점수 ≥ 0.76, 1·2위 점수 차 ≥ 0.03, 궤적 길이 ≥ 화면 폭의 6%. 기준 미달이면 `recognized:false` 와 이유를 보낸다.

@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Minion_Dragon
   m_EditorClassIdentifier: Assembly-CSharp::SpellboundVR.Combat.MinionDefinition
   Kind: 4
-  MaxHp: 500
-  Damage: 42
+  MaxHp: 400
+  Damage: 34
   AttackInterval: 2.15
   AttackRange: 6
   MoveSpeed: 2

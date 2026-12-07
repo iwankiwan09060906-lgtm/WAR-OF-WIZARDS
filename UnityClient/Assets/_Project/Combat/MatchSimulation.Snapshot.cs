@@ -191,6 +191,14 @@ namespace SpellboundVR.Combat
         /// 다인전은 HP 가 낮은 쪽 (이웃 · 넥서스 무너진 이웃 우선)</summary>
         public Team FocusEnemy(Team team)
         {
+            if (Arena.IsTeam2)
+            {
+                // 2대2: 상대 편에서 살아 있는 쪽, 둘 다면 HP 가 낮은 쪽
+                Team a = TeamUtil.Opponent(team), b = TeamUtil.Partner(a);
+                if (!IsPlayerAlive(b)) return a;
+                if (!IsPlayerAlive(a)) return b;
+                return Players[(int)b].Hp < Players[(int)a].Hp ? b : a;
+            }
             if (Arena.IsDuel) return TeamUtil.Opponent(team);
             var best = team;
             float bestScore = float.MaxValue;

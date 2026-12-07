@@ -30,6 +30,8 @@ namespace SpellboundVR.Spells.Executor
             {
                 case SpellBehaviorType.ShieldRegen:
                     _world.AddStatusEffect(playerId, new ShieldRegenEffect(_def, durationScale));
+                    if (_world.Arena.IsTeam2) // 2대2: 쉴드는 짝에게도 (HP 를 같이 쓰므로 둘 다 막아야 한다)
+                        _world.AddStatusEffect(_world.GetPlayerId(TeamUtil.Partner(casterTeam)), new ShieldRegenEffect(_def, durationScale));
                     break;
 
                 case SpellBehaviorType.ReflectBarrier:

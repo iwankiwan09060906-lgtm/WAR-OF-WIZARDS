@@ -193,7 +193,7 @@ internal static class SkillTest
     {
         var arena = Ffa.Arena();
         var sim = Start(arena, SpellIds.H01_Freeze, out var rules);
-        var melee = sim.GetMinionDefinition(MinionKind.Melee);
+        var melee = sim.GetMinionDefinition(MinionKind.AxeOrc); // 근접병(180)은 프리즈 피해(180)에 죽으므로 버티는 유닛으로
         for (int t = 0; t < arena.TeamCount; t++)
         {
             int lane = arena.ResolveLane((Team)t, Column.Center);

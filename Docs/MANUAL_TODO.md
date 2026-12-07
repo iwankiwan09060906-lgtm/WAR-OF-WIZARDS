@@ -2,7 +2,7 @@
 
 > 대상: 4인 팀 (ㅊㄱㅇ · ㅈㅈㅇ · ㅈㅇㅈ · ㅇㅎㅅ)
 > 기준: `Spellbound_VR_Master_Prompt_v6.0.md`, 작업일 2026-10-03 · 갱신 2026-11-02
-> **전체 현황과 남은 일은 [`Docs/ProjectStatus.md`](Docs/ProjectStatus.md) 를 먼저 본다.** 이 문서는 직접 해 볼 절차를 모은 것이다.
+> **전체 현황과 남은 일은 [`Docs/ProjectStatus.md`](ProjectStatus.md) 를 먼저 본다.** 이 문서는 직접 해 볼 절차를 모은 것이다.
 
 ---
 
@@ -22,7 +22,7 @@
 
 ---
 
-## 0-1. VR로 전체 흐름 테스트 (Quest) — [`Docs/GameDesign/VrTestGuide.md`](Docs/GameDesign/VrTestGuide.md)
+## 0-1. VR로 전체 흐름 테스트 (Quest) — [`Docs/GameDesign/VrTestGuide.md`](GameDesign/VrTestGuide.md)
 
 `StartServer.bat` → Unity `Spellbound > Build > ★ Quest APK — VR 전체 흐름` → `adb install -r Builds/Quest/WarOfWizards_VR.apk` → 헤드셋에서 게스트 로그인 → 봇 연습전 → 덱 선택 → 경기 → 결과(전적 저장) → 로비 / 게임 종료.
 빌드한 PC의 LAN 주소가 앱에 자동으로 들어간다 (같은 Wi-Fi + `Backend/open-firewall.bat`). 경기 중 메뉴(기권) = 왼손 메뉴 제스처 / 컨트롤러 ☰.
@@ -33,7 +33,7 @@
 
 1. Unity에서 `Assets/Scenes/Client/04_Battle.unity`를 열고 **Play**를 누른다.
 2. Game 뷰를 한 번 클릭해 포커스를 준다 (포커스가 없으면 Input System이 키보드를 무시한다).
-3. 조작 (자세한 표: `Docs/Bot/ManualControlKeys.md`). **PC 기본 입력은 웹캠 손 모양이다** — 전투가 시작되면 오른쪽 아래에 내 모습과 손 모양 안내가 뜬다 ([`Docs/Input/MediaPipeHandInput.md`](Docs/Input/MediaPipeHandInput.md)). 아래 마우스 조작은 C04 환경설정에서 "웹캠 손 입력"을 끄면 쓴다.
+3. 조작 (자세한 표: `Docs/Bot/ManualControlKeys.md`). **PC 기본 입력은 웹캠 손 모양이다** — 전투가 시작되면 오른쪽 아래에 내 모습과 손 모양 안내가 뜬다 ([`Docs/Input/MediaPipeHandInput.md`](Input/MediaPipeHandInput.md)). 아래 마우스 조작은 C04 환경설정에서 "웹캠 손 입력"을 끄면 쓴다.
    - `1`~`8` 덱 슬롯 바로 시전 (씬 기본 덱: S03 · S07 · S08 · S01 · S11 · S13 · H01 · H04 — 조준형은 마우스 위치로 2초 조준 후 시전)
    - 마우스 왼쪽 드래그로 룬 그리기 (모양: `Assets/Art/Runes/Designs/` 19종) → `F`(주먹 = 그리기 끝 · 인식) → `G`(포인팅). 인식된 룬 아이콘은 마우스 커서(손 모드는 검지 끝)를 따라다닌다
      (`Recognize All Runes`가 켜져 있으면 덱 밖 룬도 로컬 봇전에서 쿨타임 없이 테스트 시전된다)

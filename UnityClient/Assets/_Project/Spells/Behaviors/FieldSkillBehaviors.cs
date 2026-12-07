@@ -12,6 +12,7 @@ using SpellboundVR.Arena;
 using SpellboundVR.Contracts;
 using SpellboundVR.Spells.Executor;
 using UnityEngine;
+using SpellboundVR.Core;
 
 namespace SpellboundVR.Spells.Behaviors
 {
@@ -117,7 +118,7 @@ namespace SpellboundVR.Spells.Behaviors
             for (int t = 0; t < arena.TeamCount; t++)
             {
                 var enemy = (Team)t;
-                if (enemy == _team || !world.IsPlayerAlive(enemy)) continue;
+                if (TeamUtil.Allied(enemy, _team) || !world.IsPlayerAlive(enemy)) continue;
                 Vector2 p = world.GetPlayerPosition(enemy);
                 float along = _band.Along(p);
                 if (along >= min - SpellDamage.PlayerBodyRadius && along <= max + SpellDamage.PlayerBodyRadius &&
@@ -304,10 +305,14 @@ namespace SpellboundVR.Spells.Behaviors
                 SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage, _focus);
 
             // 상대 플레이어: 낙뢰 순간 범위 안(그 열 + 깊이)에 서 있으면 명중 (§11.2 회피 = 순간 위치)
-            if (!world.IsPlayerAlive(_target)) return;
-            float along = _lane.Along(world.GetPlayerPosition(_target));
-            if (along >= min - SpellDamage.PlayerBodyRadius && along <= max + SpellDamage.PlayerBodyRadius)
-                SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, _target, _def.BaseDamage, _focus, _def.Dodgeable, _aimColumn);
+            for (int k = 0; k < SpellDamage.TargetCount(world); k++)
+            {
+                Team target = SpellDamage.Target(_target, k);
+                if (!world.IsPlayerAlive(target)) continue;
+                float along = _lane.Along(world.GetPlayerPosition(target));
+                if (along >= min - SpellDamage.PlayerBodyRadius && along <= max + SpellDamage.PlayerBodyRadius)
+                    SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, target, _def.BaseDamage, _focus, _def.Dodgeable, _aimColumn);
+            }
         }
     }
 
@@ -371,11 +376,13 @@ namespace SpellboundVR.Spells.Behaviors
                 SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage * UnitDamageMultiplier, _focus);
 
             // 상대 플레이어: 매 틱 그 칸에 있으면 명중 (칸을 옮기면 그 틱부터 피함)
-            if (world.IsPlayerAlive(_target) && world.GetPlayerWorldColumn(_target) == _aimColumn)
+            for (int k = 0; k < SpellDamage.TargetCount(world); k++)
             {
-                float applied = SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, _target, _def.BaseDamage, _focus);
+                Team target = SpellDamage.Target(_target, k);
+                if (!world.IsPlayerAlive(target) || world.GetPlayerWorldColumn(target) != _aimColumn) continue;
+                float applied = SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, target, _def.BaseDamage, _focus);
                 if (applied > 0f && (_playerHits++ % 3) == 0)
-                    world.PublishFx(_def.SpellId, VfxPart.Impact, world.GetPlayerPosition(_target), 1.2f, _worldColumn);
+                    world.PublishFx(_def.SpellId, VfxPart.Impact, world.GetPlayerPosition(target), 1.2f, _worldColumn);
             }
         }
     }

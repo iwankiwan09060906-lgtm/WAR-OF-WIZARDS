@@ -348,9 +348,9 @@ namespace SpellboundVR.Bot
                 float depth = _frames[local].Depth01(u.Position);
                 _myTowerAliveDepth = baseReach / _frames[local].Length;
                 if (_view.UnitCount < BotView.MaxUnits)
-                    _view.Units[_view.UnitCount++] = new BotUnitDot { Column = (byte)local, Depth = depth, Enemy = u.Team != team };
+                    _view.Units[_view.UnitCount++] = new BotUnitDot { Column = (byte)local, Depth = depth, Enemy = !TeamUtil.Allied(u.Team, team) };
                 ref LaneInfo lane = ref _lanes[local];
-                if (u.Team == team)
+                if (TeamUtil.Allied(u.Team, team))
                 {
                     lane.Allies++;
                     if (depth > lane.AllyFront) lane.AllyFront = depth;

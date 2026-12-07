@@ -24,6 +24,7 @@ internal static class Program
         if (args.Length > 0 && args[0] == "ffa") return Ffa.Measure(args.Length > 1 ? int.Parse(args[1]) : 200, args.Length > 2 ? float.Parse(args[2]) : 900f);
         if (args.Length > 0 && args[0] == "ffatest") return Ffa.Test();
         if (args.Length > 0 && args[0] == "polytest") return Polygon.Test();
+        if (args.Length > 0 && args[0] == "team2test") return Team2.Test(args.Length > 1 ? int.Parse(args[1]) : 40);
         if (args.Length > 0 && args[0] == "poly")
             return Polygon.Measure(args.Length > 1 ? int.Parse(args[1]) : 40, args.Length > 2 ? float.Parse(args[2]) : 1200f);
         if (args.Length > 0 && args[0] == "skilltest") return SkillTest.Run();

@@ -16,6 +16,8 @@
 //          이웃끼리 레인 = 변(소환 · 설치 · 웨이브), 이웃 아닌 레인 = 대각선(직접 공격만). 탈락하면 SetRing 으로 N-1각형이 되고,
 //          2명이 남으면 1:1 처럼 마주 보고 평행 레인 3개(번호 PolygonDuelLaneBase + 0~2)를 같이 쓴다.
 //          열(Column) = 상대 고르기: Left = 왼쪽 이웃, Right = 오른쪽 이웃, Center · 3 · 4 = 시계 방향으로 2 · 3 · 4번째 (있을 때만).
+//   Team2 : 2대2 팀전 — 1:1 전장 그대로 (IsDuel). Seat2 는 Home 발판, Seat4 는 Away 발판에 같이 서서 칸을 따로 옮긴다 (TeamUtil.Side).
+//          구조물 · 웨이브는 편(Home · Away)마다 하나, 열을 노린 스킬은 그 칸에 선 상대 편 모두에게 맞는다.
 //
 // 레인 위의 위치 계산은 LaneFrame 으로 한다 (시전자 발판에서 상대 쪽으로 along m, 시전자 오른쪽으로 lateral m).
 
@@ -31,6 +33,8 @@ namespace SpellboundVR.Arena
         Ffa4 = 1,
         /// <summary>다인전 — 정N각형 (3~6명), 탈락하면 N-1각형</summary>
         Polygon = 2,
+        /// <summary>2대2 팀전 — 1:1 전장, 편마다 두 명</summary>
+        Team2 = 3,
     }
 
     /// <summary>스킬이 전장 바깥 어디에서 들어오나 (시전자 시점). 에셋에 정수로 저장되므로 순서를 바꾸지 않는다</summary>
@@ -130,14 +134,16 @@ namespace SpellboundVR.Arena
         /// <summary>소환 · 설치를 놓을 수 있는 가장 먼 깊이 (0 ~ 1, 시연 전장은 조준선의 절반)</summary>
         public float PlacementMaxDepth => FilledPolygon ? 0.5f : 1f;
 
-        public bool IsDuel => Mode == ArenaMode.Duel;
+        /// <summary>1:1 전장 (1:1 · 2대2)</summary>
+        public bool IsDuel => Mode == ArenaMode.Duel || Mode == ArenaMode.Team2;
+        public bool IsTeam2 => Mode == ArenaMode.Team2;
         public bool IsPolygon => Mode == ArenaMode.Polygon;
         /// <summary>다인전에 2명만 남아 1:1 전장으로 바뀐 상태</summary>
         public bool PolygonDuelStage => IsPolygon && _ringCount == 2;
         /// <summary>1:1 처럼 마주 보고 3열을 같이 쓰는 전장 (1:1, 또는 다인전 마지막 2명)</summary>
         public bool DuelLike => IsDuel || PolygonDuelStage;
         /// <summary>이 경기의 자리 수 — 진영 번호 0 ~ TeamCount-1 만 쓴다 (다인전은 최대 자리, 지금 링은 RingCount)</summary>
-        public int TeamCount => IsDuel ? 2 : Mode == ArenaMode.Ffa4 ? 4 : TeamUtil.TeamCount;
+        public int TeamCount => IsTeam2 ? 4 : IsDuel ? 2 : Mode == ArenaMode.Ffa4 ? 4 : TeamUtil.TeamCount;
         public int LaneCount => IsDuel ? 3 : Mode == ArenaMode.Ffa4 ? 6 : PairLaneCount + 3;
         /// <summary>열(상대 고르기) 값의 개수 — 다인전은 상대가 5명까지라 0 ~ 4</summary>
         public int ColumnSlots => IsPolygon ? 5 : TeamUtil.ColumnCount;
@@ -164,6 +170,7 @@ namespace SpellboundVR.Arena
             HomeBase = homeBase;
             GroundY = homeBase.y;
             Mode = mode;
+            TeamUtil.Pairs = mode == ArenaMode.Team2;
             ColumnSpacing = Mathf.Max(0.5f, columnSpacing);
             FieldLength = Mathf.Max(4f, fieldLength);
             if (mode == ArenaMode.Polygon)
@@ -329,7 +336,7 @@ namespace SpellboundVR.Arena
         public Vector2 BasePosition(Team team)
         {
             if (IsPolygon) return _base[(int)team];
-            switch (team)
+            switch (TeamUtil.Side(team))
             {
                 case Team.Home: return Vector2.zero;
                 case Team.Away: return new Vector2(0f, FieldLength);
@@ -342,7 +349,7 @@ namespace SpellboundVR.Arena
         public Vector2 SeatForward(Team team)
         {
             if (IsPolygon) return _forward[(int)team];
-            switch (team)
+            switch (TeamUtil.Side(team))
             {
                 case Team.Home: return Vector2.up;
                 case Team.Away: return Vector2.down;
@@ -362,6 +369,7 @@ namespace SpellboundVR.Arena
         {
             // Away 는 열 번호가 반대(TeamUtil.ToWorldColumn)라 오른쪽의 반대 방향이 열이 커지는 쪽이다
             if (IsPolygon) return team == Team.Away ? -SeatRight(team) : SeatRight(team);
+            team = TeamUtil.Side(team);
             return team == Team.Home || team == Team.Away ? Vector2.right : SeatRight(team);
         }
 
@@ -484,8 +492,9 @@ namespace SpellboundVR.Arena
         {
             if (IsDuel)
             {
-                Vector2 dir = caster == Team.Away ? Vector2.down : Vector2.up;
-                float baseV = caster == Team.Away ? FieldLength : 0f;
+                bool away = TeamUtil.Side(caster) == Team.Away;
+                Vector2 dir = away ? Vector2.down : Vector2.up;
+                float baseV = away ? FieldLength : 0f;
                 return new LaneFrame(new Vector2(ColumnU(lane), baseV), dir, FieldLength);
             }
             // 개인전 레인은 양쪽 진영에서 그 레인과 이어진 발판끼리 잇는다

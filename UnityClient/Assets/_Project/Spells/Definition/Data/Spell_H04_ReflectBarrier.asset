@@ -37,7 +37,7 @@ MonoBehaviour:
   LaneStartDepth: 0
   LaneEndDepth: 1
   StatusEffectId: H04_Reflect
-  EffectDuration: 5.5
+  EffectDuration: 7
   ShieldAmount: 0
   RegenDelay: 3
   RegenPerSecond: 0

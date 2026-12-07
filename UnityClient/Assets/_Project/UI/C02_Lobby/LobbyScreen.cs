@@ -178,6 +178,7 @@ namespace SpellboundVR.UI
             // 대전 모드(경기 인원)를 먼저 고르면 그 아래에 랭킹전 · 봇 연습전 · 친선전이 열린다
             PlayerChoice(buttons, "다인전", MatchContext.PolygonPlayers);
             PlayerChoice(buttons, "4인 개인전", 4);
+            PlayerChoice(buttons, "2대2 팀전", MatchContext.Team2Players);
             PlayerChoice(buttons, "1:1 대전", 2);
             UiKit.Button(buttons, "← 돌아가기", BtnStyle.Ghost, () => ChooseMatch(false), 176, 48, UiTheme.FontSmall);
             if (MetaState.Offline)

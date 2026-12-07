@@ -32,6 +32,8 @@ namespace SpellboundVR.Audio
 
         /// <summary>false = 소리를 내지 않는다 (PC 전용 서버 창)</summary>
         public static bool Enabled = true;
+        /// <summary>true = 배경음을 줄여 끈다 (인트로 영상 재생 중)</summary>
+        public static bool MusicMuted;
 
         private sealed class Keyed
         {
@@ -288,7 +290,7 @@ namespace SpellboundVR.Audio
                 _keyed.Remove(key);
             }
 
-            float bgm = SoundVolume.Music * BgmSetting;
+            float bgm = MusicMuted ? 0f : SoundVolume.Music * BgmSetting;
             for (int i = 0; i < 2; i++)
             {
                 var s = _music[i];
