@@ -285,8 +285,19 @@ namespace SpellboundVR.Backend
                 RaiseFriendlyStarted(); // 오프라인 방
                 return;
             }
-            BackendClient.Instance.PostEmpty<MessageDto>($"/api/rooms/{Uri.EscapeDataString(RoomCode)}/start",
-                _ => RaiseFriendlyStarted(), err => OnSessionError?.Invoke(err));
+            string code = RoomCode;
+            BackendClient.Instance.PostEmpty<MessageDto>($"/api/rooms/{Uri.EscapeDataString(code)}/start",
+                _ => RefreshRoomThenStart(code), err => OnSessionError?.Invoke(err));
+        }
+
+        /// <summary>방장: 시작 직후의 Room 은 아직 대기 상태(경기 번호 · 게임 서버 세션 없음)라 한 번 다시 받아 온 뒤 시작한다</summary>
+        private void RefreshRoomThenStart(string code)
+        {
+            BackendClient.Instance.Get<RoomDto>($"/api/rooms/{Uri.EscapeDataString(code)}", room =>
+            {
+                if (Kind == SessionKind.FriendlyRoom && RoomCode == code) Room = room;
+                RaiseFriendlyStarted();
+            }, _ => RaiseFriendlyStarted());
         }
 
         /// <summary>방장: 게스트 내보내기. 계약서 밖의 추가 메서드.</summary>
