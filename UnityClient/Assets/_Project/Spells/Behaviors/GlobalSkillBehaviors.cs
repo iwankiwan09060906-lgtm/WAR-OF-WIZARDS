@@ -72,6 +72,7 @@ namespace SpellboundVR.Spells.Behaviors
                 {
                     _playerHit[t] = true;
                     if (_def.BaseDamage > 0f) SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, enemy, _def.BaseDamage, _dmgFocus);
+                    world.FreezePlayer(enemy, _duration); // 자유 이동전: 플레이어도 얼어 움직이지 못한다 (다른 모드는 아무것도 안 함)
                 }
                 if (!_towerFrozen[t] && (arena.StructurePosition(enemy, false) - _origin).sqrMagnitude <= r2)
                 {
@@ -113,8 +114,9 @@ namespace SpellboundVR.Spells.Behaviors
                 if (applied > 0f) SendLife(def, world, casterTeam, enemyPos, 1.4f, worldColumn, applied * def.EffectRatio);
             }
 
-            // ② 같이 그 레인의 적 유닛 · 소환된 설치물(터렛 · 소환탑)에게서
-            world.CollectEnemyUnitsInColumn(casterTeam, worldColumn, s_buffer);
+            // ② 같이 그 레인의 적 유닛 · 소환된 설치물(터렛 · 소환탑)에게서 — 자유 이동전은 레인이 없어 전장의 모든 적 유닛에게서
+            if (world.Arena.IsFree) CollectAllEnemyUnits(world, casterTeam);
+            else world.CollectEnemyUnitsInColumn(casterTeam, worldColumn, s_buffer);
             float total = 0f;
             Vector2 sum = Vector2.zero;
             int hits = 0;
@@ -130,6 +132,20 @@ namespace SpellboundVR.Spells.Behaviors
             }
             if (hits == 0) return;
             SendLife(def, world, casterTeam, sum / hits, 1.0f, worldColumn, total * def.EffectRatio * LaneHealRatio);
+        }
+
+        private static readonly List<int> s_team = new List<int>(48);
+
+        /// <summary>시전자 편이 아닌 모든 진영의 유닛 · 설치물 (타워 · 넥서스 제외)</summary>
+        private static void CollectAllEnemyUnits(ISpellWorld world, Team casterTeam)
+        {
+            s_buffer.Clear();
+            for (int t = 0; t < world.Arena.TeamCount; t++)
+            {
+                if (TeamUtil.Allied((Team)t, casterTeam)) continue;
+                world.CollectTeamUnits((Team)t, true, s_team);
+                s_buffer.AddRange(s_team);
+            }
         }
 
         /// <summary>빼앗은 생명력이 EffectDuration에 걸쳐 시전자에게 날아온다</summary>
@@ -175,6 +191,9 @@ namespace SpellboundVR.Spells.Behaviors
         private readonly LaneFrame _band;
         private readonly float _min;
         private readonly float _max;
+        /// <summary>자유 이동전: 띠 대신 지점 중심 원 (독 장판과 같은 반경)</summary>
+        private readonly Vector2 _center;
+        private readonly float _circle;
         private float _elapsed;
         private float _refresh;
 
@@ -195,8 +214,11 @@ namespace SpellboundVR.Spells.Behaviors
             float along = _band.Along(center);
             _min = along - half;
             _max = along + half;
-            world.PublishFx(def.SpellId, VfxPart.Cast, world.GetPlayerPosition(team), 1.5f, world.GetPlayerWorldColumn(team));
-            world.PublishFx(def.SpellId, VfxPart.Field, _band.Point(along), 0.02f, world.Arena.IsDuel ? 1 : worldColumn); // 3열 폭 장판
+            _center = center;
+            _circle = world.Arena.IsFree ? world.Arena.FreeFieldRadius : 0f;
+            world.PublishFx(def.SpellId, VfxPart.Cast, world.GetPlayerPosition(team), 1.5f, world.Arena.IsFree ? worldColumn : world.GetPlayerWorldColumn(team));
+            if (_circle > 0f) world.PublishFx(def.SpellId, VfxPart.Field, center, 0.02f, worldColumn);
+            else world.PublishFx(def.SpellId, VfxPart.Field, _band.Point(along), 0.02f, world.Arena.IsDuel ? 1 : worldColumn); // 3열 폭 장판
         }
 
         public bool Tick(float deltaTime, ISpellWorld world)
@@ -213,8 +235,15 @@ namespace SpellboundVR.Spells.Behaviors
                     for (int i = 0; i < s_buffer.Count; i++)
                     {
                         if (!world.TryGetUnitInfo(s_buffer[i], out Vector2 pos, out _, out _)) continue;
-                        float along = _band.Along(pos);
-                        if (along < _min || along > _max || Mathf.Abs(_band.Lateral(pos)) > world.Arena.BandHalfWidth) continue;
+                        if (_circle > 0f)
+                        {
+                            if ((pos - _center).sqrMagnitude > _circle * _circle) continue;
+                        }
+                        else
+                        {
+                            float along = _band.Along(pos);
+                            if (along < _min || along > _max || Mathf.Abs(_band.Lateral(pos)) > world.Arena.BandHalfWidth) continue;
+                        }
                         // 장판에 들어온 유닛은 장판이 끝날 때까지 강화 (나가도 유지)
                         world.RageUnit(s_buffer[i], remaining, _def.AttackMultiplier, _def.AttackSpeedMultiplier,
                                        _def.MoveSpeedMultiplier, _def.IncomingDamageMultiplier);

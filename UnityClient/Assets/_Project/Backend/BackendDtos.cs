@@ -196,6 +196,8 @@ namespace SpellboundVR.Backend
         public int playersNeeded;
         public int seat;
         public MatchOpponentDto[] opponents;
+        /// <summary>이 경기 전용 게임 서버의 Fusion 세션 (백엔드가 경기마다 서버를 켤 때만, 아니면 빈 값 = 고정 세션)</summary>
+        public string session;
 
         public bool IsMatched => state == "matched";
         public bool IsSearching => state == "searching";
@@ -226,6 +228,8 @@ namespace SpellboundVR.Backend
         public int guestRating;
         public int maxPlayers;
         public long matchId;
+        /// <summary>시작한 경기 전용 게임 서버의 Fusion 세션 (MatchmakingStatusDto.session 과 같다)</summary>
+        public string session;
         public RoomMemberDto[] members;
 
         public bool HasGuest => guest_player_id != 0;

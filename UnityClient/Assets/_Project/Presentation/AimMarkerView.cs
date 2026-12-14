@@ -81,15 +81,26 @@ namespace SpellboundVR.Presentation
 
         public void UpdateMarker(Vector3 position, ArenaGeometry arena, Team team, int worldColumn, float progress)
         {
-            var frame = arena.GetLane(team, worldColumn);
-            if (_spanAllLanes && arena.DuelLike)
+            Vector2 dir;
+            if (arena.IsFree)
             {
-                var band = arena.BandFrame(team, worldColumn);
-                Vector2 uv = arena.ToArena(position);
-                position = arena.ToWorld(band.Point(band.Along(uv)), position.y - arena.GroundY);
+                // 자유 이동전: 서 있는 곳에서 가리킨 곳 쪽으로 (띠 스냅 없음)
+                dir = arena.ToArena(position) - arena.PlayerPosition(team, 1);
+                if (dir.sqrMagnitude < 1e-4f) dir = arena.SeatForward(team);
+            }
+            else
+            {
+                var frame = arena.GetLane(team, worldColumn);
+                dir = frame.Dir;
+                if (_spanAllLanes && arena.DuelLike)
+                {
+                    var band = arena.BandFrame(team, worldColumn);
+                    Vector2 uv = arena.ToArena(position);
+                    position = arena.ToWorld(band.Point(band.Along(uv)), position.y - arena.GroundY);
+                }
             }
             transform.SetPositionAndRotation(position + Vector3.up * 0.07f,
-                Quaternion.LookRotation(arena.ToWorldDirection(frame.Dir), Vector3.up));
+                Quaternion.LookRotation(arena.ToWorldDirection(dir), Vector3.up));
             gameObject.SetActive(true);
 
             int points = progress > 0f ? Mathf.Max(2, Mathf.CeilToInt(progress * Segments) + 1) : 0;

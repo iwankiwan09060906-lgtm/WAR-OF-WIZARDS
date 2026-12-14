@@ -9,7 +9,10 @@ namespace SpellboundVR.Contracts
     /// </summary>
     public struct MoveRequest
     {
-        /// <summary>-1 왼쪽, +1 오른쪽</summary>
+        /// <summary>-1 왼쪽, +1 오른쪽 (0 = 자유 이동전 지점 이동)</summary>
         public sbyte Direction;
+
+        /// <summary>자유 이동전: 순간 이동 · WASD 이동 목표 지점 (아레나 공간 u, v). 서버가 이동 한계 안으로 자른다</summary>
+        public UnityEngine.Vector2 Target;
     }
 }

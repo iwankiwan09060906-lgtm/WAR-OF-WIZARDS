@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 > nul
 setlocal
-title War of Wizards - Backend Server + 로컬 VLM (하이브리드 봇)
+title SpellBound - Backend Server + 로컬 VLM (하이브리드 봇)
 cd /d "%~dp0"
 rem ================================================================
 rem  게임 서버 + 로컬 VLM(llama.cpp · Qwen2.5-VL-3B)을 같이 켠다.
@@ -50,7 +50,7 @@ echo        받는 법: Docs/Backend/AiLearning.md 4-1. 게임 서버는 규칙 
 set "PY=python"
 if exist "%~dp0..\GestureTools\MediaPipe\.venv\Scripts\python.exe" set "PY=%~dp0..\GestureTools\MediaPipe\.venv\Scripts\python.exe"
 echo ==============================================================
-echo  War of Wizards 백엔드 서버 + 로컬 VLM 하이브리드 봇
+echo  SpellBound 백엔드 서버 + 로컬 VLM 하이브리드 봇
 echo ==============================================================
 echo [*] 웹 브라우저 접속: http://localhost:8080/
 echo [*] 종료: 이 창에서 Ctrl+C - 로컬 VLM 창은 따로 닫으세요

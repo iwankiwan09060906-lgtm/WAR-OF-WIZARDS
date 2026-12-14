@@ -18,6 +18,9 @@
 //          열(Column) = 상대 고르기: Left = 왼쪽 이웃, Right = 오른쪽 이웃, Center · 3 · 4 = 시계 방향으로 2 · 3 · 4번째 (있을 때만).
 //   Team2 : 2대2 팀전 — 1:1 전장 그대로 (IsDuel). Seat2 는 Home 발판, Seat4 는 Away 발판에 같이 서서 칸을 따로 옮긴다 (TeamUtil.Side).
 //          구조물 · 웨이브는 편(Home · Away)마다 하나, 열을 노린 스킬은 그 칸에 선 상대 편 모두에게 맞는다.
+//   Free  : 자유 이동전 — 1:1 전장(IsDuel)을 좌우로 FreeWidthScale 배 넓히고 발판 · 3열 없이 전장 어디로든 순간 이동한다.
+//          플레이어 위치는 열이 아니라 SetFreePosition 으로 정한 점 (PlayerPosition 이 열을 무시하고 그 점을 돌려준다).
+//          웨이브는 가운데 레인(1)으로만 나온다. 스킬 연출(PublishFx)의 worldColumn 자리에는 방향(EncodeHeading)을 담는다.
 //
 // 레인 위의 위치 계산은 LaneFrame 으로 한다 (시전자 발판에서 상대 쪽으로 along m, 시전자 오른쪽으로 lateral m).
 
@@ -35,6 +38,8 @@ namespace SpellboundVR.Arena
         Polygon = 2,
         /// <summary>2대2 팀전 — 1:1 전장, 편마다 두 명</summary>
         Team2 = 3,
+        /// <summary>자유 이동전 — 1:1 전장을 넓혀 발판 없이 어디로든 순간 이동, 넥서스 파괴 승리 · 부활</summary>
+        Free = 4,
     }
 
     /// <summary>스킬이 전장 바깥 어디에서 들어오나 (시전자 시점). 에셋에 정수로 저장되므로 순서를 바꾸지 않는다</summary>
@@ -105,6 +110,11 @@ namespace SpellboundVR.Arena
             return x * (2 * TeamUtil.TeamCount - x - 1) / 2 + (y - x - 1);
         }
 
+        /// <summary>자유 이동전 전장 폭 배율 (1:1 의 3열 폭 기준)</summary>
+        public const float FreeWidthScale = 1.5f;
+        /// <summary>자유 이동전 플레이어 위치 (진영마다, 아레나 공간)</summary>
+        private readonly Vector2[] _free = new Vector2[TeamUtil.TeamCount];
+
         // 다인전 링 — 살아 있는 자리 (진영 번호 순), 자리마다 마지막으로 선 곳 (링에서 빠져도 남긴다: 탈락 연출 · 관전)
         private readonly Team[] _ring = new Team[TeamUtil.TeamCount];
         private int _ringCount;
@@ -134,8 +144,9 @@ namespace SpellboundVR.Arena
         /// <summary>소환 · 설치를 놓을 수 있는 가장 먼 깊이 (0 ~ 1, 시연 전장은 조준선의 절반)</summary>
         public float PlacementMaxDepth => FilledPolygon ? 0.5f : 1f;
 
-        /// <summary>1:1 전장 (1:1 · 2대2)</summary>
-        public bool IsDuel => Mode == ArenaMode.Duel || Mode == ArenaMode.Team2;
+        /// <summary>1:1 전장 (1:1 · 2대2 · 자유 이동전)</summary>
+        public bool IsDuel => Mode == ArenaMode.Duel || Mode == ArenaMode.Team2 || Mode == ArenaMode.Free;
+        public bool IsFree => Mode == ArenaMode.Free;
         public bool IsTeam2 => Mode == ArenaMode.Team2;
         public bool IsPolygon => Mode == ArenaMode.Polygon;
         /// <summary>다인전에 2명만 남아 1:1 전장으로 바뀐 상태</summary>
@@ -153,10 +164,18 @@ namespace SpellboundVR.Arena
         public int RingMask { get; private set; }
 
         public float LaneHalfWidth => ColumnSpacing * 0.5f;
-        public float MinU => IsDuel ? -ColumnSpacing * 1.5f : -FieldLength * 0.5f;
-        public float MaxU => IsDuel ? ColumnSpacing * 1.5f : FieldLength * 0.5f;
+        /// <summary>1:1 전장 반폭 (자유 이동전은 FreeWidthScale 배)</summary>
+        public float FieldHalfWidth => ColumnSpacing * 1.5f * (IsFree ? FreeWidthScale : 1f);
+        public float MinU => IsDuel ? -FieldHalfWidth : -FieldLength * 0.5f;
+        public float MaxU => IsDuel ? FieldHalfWidth : FieldLength * 0.5f;
         /// <summary>띠 장판의 반폭 (S02 독 장판 · H05 분노) — 1:1 은 3열 전체, 개인전은 레인이 교차하므로 그 레인 안에서만</summary>
-        public float BandHalfWidth => DuelLike ? ColumnSpacing * 1.5f : LaneHalfWidth;
+        public float BandHalfWidth => DuelLike ? FieldHalfWidth : LaneHalfWidth;
+        /// <summary>자유 이동전 원형 장판 반경 (S02 독 · H05 분노) — 지름 = 전장 좌우 폭</summary>
+        public float FreeFieldRadius => FieldHalfWidth;
+        /// <summary>자유 이동전 독 장판 반경 — 분노 원의 절반</summary>
+        public float FreePoisonRadius => FieldHalfWidth * 0.5f;
+        /// <summary>타워 사거리 + 구조물 반경 (m) — 자유 이동전 이동 · 설치 한계와 타워 공격 거리 (MatchSimulation 이 넣는다)</summary>
+        public float TowerReach { get; set; } = 8f;
 
         /// <param name="fieldLength">1:1 · 4인 = 전장 길이, 다인전 = 변 길이 (이웃 사이)</param>
         /// <param name="polygonDuelLength">다인전 2명 남았을 때 마주 보는 거리 (0 = 변 길이)</param>
@@ -183,6 +202,7 @@ namespace SpellboundVR.Arena
             NexusDepth = Mathf.Clamp(nexusDepth, 0.5f, FieldLength * 0.5f);
             TowerDepth = Mathf.Clamp(towerDepth, NexusDepth, FieldLength * 0.5f);
             SpawnDepth = Mathf.Clamp(spawnDepth, 0.5f, FieldLength * 0.5f);
+            ResetFreePositions();
             if (mode == ArenaMode.Polygon)
             {
                 for (int t = 0; t < TeamUtil.TeamCount; t++)
@@ -560,6 +580,7 @@ namespace SpellboundVR.Arena
 
         public Vector2 PlayerPosition(Team team, int worldColumn)
         {
+            if (IsFree) return _free[(int)team]; // 자유 이동전: 열과 무관하게 지금 선 곳
             return BasePosition(team) + ColumnAxis(team) * ((Mathf.Clamp(worldColumn, 0, 2) - 1) * ColumnSpacing);
         }
 
@@ -591,6 +612,59 @@ namespace SpellboundVR.Arena
             uv.x = Mathf.Clamp(uv.x, MinU, MaxU);
             uv.y = Mathf.Clamp(uv.y, 0f, FieldLength);
             return uv;
+        }
+
+        // ── 자유 이동전 ───────────────────────────────────────
+
+        public void SetFreePosition(Team team, Vector2 position) => _free[(int)team] = position;
+
+        /// <summary>모두 자기 넥서스 뒤 출발점으로 (경기 시작 · 생성)</summary>
+        public void ResetFreePositions()
+        {
+            for (int t = 0; t < TeamUtil.TeamCount; t++) _free[t] = FreeSpawn((Team)t);
+        }
+
+        /// <summary>출발 · 부활 지점 — 자기 진영 발판 자리 (넥서스 뒤)</summary>
+        public Vector2 FreeSpawn(Team team) => BasePosition(team);
+
+        /// <summary>
+        /// 자유 이동전 이동 한계 — 전장 안, 상대 진영 쪽으로는 상대 타워 앞까지 (사거리 안까지는 들어간다).
+        /// 상대 타워가 무너졌으면 상대 넥서스 앞까지.
+        /// </summary>
+        public Vector2 ClampFreeMove(Team team, Vector2 p, bool enemyTowerAlive)
+        {
+            const float Margin = 0.6f;
+            Vector2 basePos = BasePosition(team), forward = SeatForward(team);
+            float stop = enemyTowerAlive ? TowerDepth : NexusDepth;
+            float maxAlong = FieldLength - stop - 2f; // 구조물 몸통(반경 1m) + 여유
+            float along = Mathf.Clamp(Vector2.Dot(p - basePos, forward), 0f, maxAlong);
+            float u = Mathf.Clamp(p.x, MinU + Margin, MaxU - Margin);
+            Vector2 q = basePos + forward * along;
+            return new Vector2(u, q.y);
+        }
+
+        /// <summary>자유 이동전 설치 한계 — 상대 타워 사거리 바깥 (자기 진영 쪽)까지</summary>
+        public float FreePlacementMaxAlong => Mathf.Max(2f, FieldLength - TowerDepth - TowerReach);
+
+        /// <summary>from 에서 toward 쪽으로 뻗은 좌표계 (자유 이동전의 바라보는 방향 스킬) — 방향이 없으면 그 진영 정면</summary>
+        public LaneFrame Ray(Team team, Vector2 from, Vector2 toward, float length)
+        {
+            Vector2 d = toward - from;
+            Vector2 dir = d.sqrMagnitude > 1e-4f ? d.normalized : SeatForward(team);
+            return new LaneFrame(from, dir, Mathf.Max(1f, length));
+        }
+
+        /// <summary>방향 → 1 바이트 (자유 이동전 PublishFx 의 worldColumn 자리 · 조준 표시) — 0 = Home 정면(+v), 시계 방향</summary>
+        public static int EncodeHeading(Vector2 dir)
+        {
+            float a = Mathf.Atan2(dir.x, dir.y) / (Mathf.PI * 2f);
+            return Mathf.RoundToInt((a < 0f ? a + 1f : a) * 256f) & 0xFF;
+        }
+
+        public static Vector2 DecodeHeading(int heading)
+        {
+            float a = (heading & 0xFF) / 256f * Mathf.PI * 2f;
+            return new Vector2(Mathf.Sin(a), Mathf.Cos(a));
         }
 
         // ── 맵 밖 ─────────────────────────────────────────────

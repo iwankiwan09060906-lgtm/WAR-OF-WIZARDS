@@ -53,6 +53,7 @@ namespace SpellboundVR.Combat
 
             for (int c = 0; c < sim.Arena.ColumnSlots; c++) // 다인전은 상대마다 열 (시연 전장은 모든 상대에게 레인)
             {
+                if (sim.Arena.IsFree && c != 1) continue; // 자유 이동전: 가운데 레인 하나로만 (수는 MatchRuleConfig.ApplyFreeRules)
                 if (!sim.Arena.ColumnValid(team, (Contracts.Column)c)) continue; // 다인전 3명: 가운데 열은 없다
                 int lane = sim.Arena.IsDuel ? c : sim.Arena.ResolveLane(team, (Contracts.Column)c);
                 if (!sim.IsLaneOpen(team, lane) || !sim.Arena.IsSpawnLane(team, lane)) continue; // 다인전은 좌 · 우 이웃 레인만
@@ -68,7 +69,7 @@ namespace SpellboundVR.Combat
                 int start = WaveIndex / rules.BruteEveryNWaves;
                 for (int i = 0; i < 3; i++)
                 {
-                    int c = (start + i) % 3;
+                    int c = sim.Arena.IsFree ? 1 : (start + i) % 3;
                     if (!sim.Arena.ColumnValid(team, (Contracts.Column)c)) continue;
                     int lane = sim.Arena.IsDuel ? c : sim.Arena.ResolveLane(team, (Contracts.Column)c);
                     if (!sim.IsLaneOpen(team, lane) || !sim.Arena.IsSpawnLane(team, lane)) continue;
@@ -83,7 +84,8 @@ namespace SpellboundVR.Combat
             if (!AliveUnitLimiter.CanSpawn(sim, team)) return;
             Vector2 pos = sim.Arena.SpawnPosition(team, lane);
             pos += sim.Arena.ColumnAxis(team) * ((order % 2 == 0) ? -0.4f : 0.4f);
-            sim.SpawnUnit(team, sim.GetMinionDefinition(kind), lane, pos);
+            if (sim.Arena.IsFree) pos -= sim.Arena.SeatForward(team) * (order / 2 * 0.9f); // 한 레인에 6기 — 두 줄로 세운다
+            sim.SpawnUnit(team, sim.GetMinionDefinition(kind), lane, pos, sim.Arena.IsFree ? sim.Rules.FreeMinionHpScale : 1f, out _);
         }
     }
 }

@@ -34,6 +34,10 @@ namespace SpellboundVR.Network
             if ((int)request.TargetColumn > 4) return CastRejectReason.InvalidTarget; // 다인전은 상대 고르기로 0 ~ 4 — 지금 인원에 맞는지는 MatchSimulation 이 본다
             if (float.IsNaN(request.TargetDepth) || request.TargetDepth < -0.01f || request.TargetDepth > 1.01f)
                 return CastRejectReason.InvalidTarget;
+            // 자유 이동전 조준 지점 — 범위는 실행기가 전장 안으로 자른다
+            if (float.IsNaN(request.TargetPoint.x) || float.IsNaN(request.TargetPoint.y) ||
+                float.IsInfinity(request.TargetPoint.x) || float.IsInfinity(request.TargetPoint.y))
+                return CastRejectReason.InvalidTarget;
 
             return CastRejectReason.None;
         }

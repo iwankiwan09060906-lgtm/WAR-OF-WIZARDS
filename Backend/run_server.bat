@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 > nul
-title War of Wizards — Backend Server
+title SpellBound — Backend Server
 cd /d "%~dp0"
 echo ==============================================================
-echo  War of Wizards (워 오브 위자드) 올인원 통합 백엔드 서버 실행기
+echo  SpellBound (스펠바운드) 올인원 통합 백엔드 서버 실행기
 echo ==============================================================
 echo.
 echo [*] 파이썬 백엔드 서버를 시작합니다... (포트: 8080)

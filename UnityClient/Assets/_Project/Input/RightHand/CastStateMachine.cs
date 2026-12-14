@@ -401,6 +401,7 @@ namespace SpellboundVR.Input
                 }
                 request.TargetColumn = aim.LocalColumn;
                 request.TargetDepth = aim.Depth;
+                request.TargetPoint = aim.Point;
                 aimPointer.End();
             }
 
@@ -440,6 +441,7 @@ namespace SpellboundVR.Input
                     target = $"{aim.LocalColumn} 깊이 {aim.Depth:0.00}";
                     request.TargetColumn = aim.LocalColumn;
                     request.TargetDepth = aim.Depth;
+                    request.TargetPoint = aim.Point;
                 }
                 aimPointer.End();
             }

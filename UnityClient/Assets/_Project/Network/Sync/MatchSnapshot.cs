@@ -50,6 +50,8 @@ namespace SpellboundVR.Network
         public const byte Focus = 2;
         /// <summary>H04 반사 결계</summary>
         public const byte Reflect = 4;
+        /// <summary>H01 프리즈 빙결 — 움직일 수 없다 (자유 이동전)</summary>
+        public const byte Frozen = 8;
     }
 
     /// <summary>StructureSnap.Flags</summary>
@@ -155,8 +157,16 @@ namespace SpellboundVR.Network
         public sbyte PenX;
         public sbyte PenY;
         public byte PenStroke;
+        /// <summary>자유 이동전 위치 (아레나 공간, PosScale m 단위) — 다른 모드는 0</summary>
+        public short PosU;
+        public short PosV;
+        /// <summary>자유 이동전 부활까지 남은 초 (살아 있으면 0)</summary>
+        public byte RespawnIn;
+        /// <summary>서버가 위치를 강제로 옮길 때마다 (밀려남 · 부활) 1씩 — 클라이언트는 바뀌면 서버 위치를 따른다</summary>
+        public byte PosSerial;
 
         public const byte NoCastLane = 255;
+        public const float PosScale = 0.05f;
     }
 
     public struct SlotSnap : INetworkStruct

@@ -184,8 +184,9 @@ namespace SpellboundVR.Presentation
                 _stone = r.sharedMaterials[1];
             }
             if (_rock == null) _rock = FallbackVisuals.Opaque(new Color(0.24f, 0.22f, 0.24f));
-            var stoneColor = _arena.IsPolygon ? new Color(0.34f, 0.43f, 0.49f) : new Color(0.43f, 0.38f, 0.49f);
-            _arenaRock = ArenaFloorArt.Create(_rock, new Color(0.32f, 0.33f, 0.32f), false);
+            var theme = ModeAtmosphere.For(_arena.Mode);
+            var stoneColor = theme.Stone;
+            _arenaRock = ArenaFloorArt.Create(_rock, theme.Rock, false);
             _arenaStone = ArenaFloorArt.Create(_stone, stoneColor);
             _rock = _arenaRock != null ? _arenaRock : _rock;
             _stone = _arenaStone != null ? _arenaStone : _stone;

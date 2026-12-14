@@ -87,7 +87,7 @@
 | # | 할 일 |
 | --- | --- |
 | 3-1 | 메뉴 `Spellbound > Build > PC Server (Windows)` → `Builds/Server/SpellboundServer.exe` + `RunServer.bat`(4인) · `RunServer1v1.bat`(1:1) 생성 |
-| 3-2 | 저장소 맨 위 `StartServer.bat` 실행 (4인 · 1:1 게임 서버를 창 없이 함께 켠다). 서버 창을 보려면 `RunServer.bat` 을 대신 쓴다. Windows 방화벽 허용 팝업이 뜨면 허용 |
+| 3-2 | 저장소 맨 위 `StartServer.bat` 실행 (매칭된 경기마다 게임 서버를 창 없이 켜고 끝나면 끈다). 서버 창을 보려면 `RunServer.bat` 을 대신 쓴다. Windows 방화벽 허용 팝업이 뜨면 허용 |
 | 3-3 | 메뉴 `Spellbound > Build > Quest APK (Fusion Client → PC server)` → `Builds/Quest/Spellbound.apk` 설치 |
 | 3-4 | Quest 실행 → 서버 디버그 패널에 `HUMAN` 입장 확인 → 30초(`MatchRuleConfig.BotFillWaitSeconds`) 안에 안 들어온 자리는 **AI 가 대신한다** |
 | 3-5 | 사람 대 사람: 에디터를 `Spellbound > Mode > Fusion Client`로 바꿔 Play → 두 번째 플레이어로 입장 |

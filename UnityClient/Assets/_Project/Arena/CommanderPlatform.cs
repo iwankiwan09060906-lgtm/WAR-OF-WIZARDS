@@ -35,6 +35,7 @@ namespace SpellboundVR.Arena
                 rigHeight = playerRig.position.y - layout.Geometry.GroundY;
             if (rigHeight < 0f) rigHeight = 0f;
             if (!layout.Geometry.IsDuel) rigHeight = layout.ffaEyeHeight; // 1:1 눈높이(10m) 대신 타워보다 약간 위 (4인 · 다인전)
+            else if (layout.Geometry.IsFree) rigHeight = layout.freeEyeHeight; // 자유 이동전: 1:1 보다 낮고 타워보다 높게
         }
 
         private int _ringMask;

@@ -2,6 +2,7 @@
 // §14.5 소환수는 미니언과 같은 타겟팅 규칙. 진영 생존 상한은 MatchSimulation이 시전 전에 거절한다(쿨타임 미소모).
 // S10 집중: 소환수 체력 × 집중 배율.
 
+using SpellboundVR.Combat;
 using SpellboundVR.Contracts;
 using SpellboundVR.Spells.Behaviors;
 using UnityEngine;
@@ -30,6 +31,14 @@ namespace SpellboundVR.Spells.Executor
                 var frame = arena.GetLane(casterTeam, lane);
                 float along = Mathf.Clamp(request.TargetDepth * frame.Length, arena.SpawnDepth, frame.Length * arena.PlacementMaxDepth);
                 pos = frame.Point(along);
+            }
+            if (arena.IsFree)
+            {
+                // 자유 이동전: 시전자 바로 옆 (시야를 가리지 않게 오른쪽 조금 앞, 나는 드래곤은 더 멀리)
+                bool flying = _def.SummonKind == MinionKind.Dragon;
+                pos = arena.ClampToField(_world.GetPlayerPosition(casterTeam) + arena.SeatRight(casterTeam) * (flying ? 3f : 2.2f) +
+                                         arena.SeatForward(casterTeam) * (flying ? 2f : 1f));
+                lane = 1; // 웨이브와 같은 가운데 레인을 따라 나아간다
             }
             float hp = SpellDamage.HpFocus(_def, _world.CastFocus);
             if (_def.FromOffMap)

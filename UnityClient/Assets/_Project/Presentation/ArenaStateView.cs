@@ -183,7 +183,7 @@ namespace SpellboundVR.Presentation
         private float AvatarScale => playerScale * ArtScale;
 
         /// <summary>Commander 발판 윗면 높이 (ArenaLayout.commanderPlatformHeight)</summary>
-        private float PlatformHeight => _session.Layout != null ? _session.Layout.commanderPlatformHeight : 0f;
+        private float PlatformHeight => _session.Layout != null && !_arena.IsFree ? _session.Layout.commanderPlatformHeight : 0f; // 자유 이동전은 발판 없이 바닥
 
         private static string ModelName(MinionKind kind)
         {
@@ -382,7 +382,12 @@ namespace SpellboundVR.Presentation
                              (_catalog.TryGet(def.GetVfxPrefabName(VfxPart.Projectile), out prefab) || // S05 토네이도 = EzTornado (카탈로그 별칭)
                               // 맵 밖에서 날아오는 소환수: 유닛 모델이 그대로 날아온다
                               (IsFlyingSummon(def) && _catalog.TryGet(ModelName(def.SummonKind), out prefab)));
-            if (spellId == SpellIds.S07_Gatling)
+            if (SpellIds.IsBasicAttack(spellId))
+            {
+                var color = BattleSpellArt.BasicAttackColor(spellId);
+                pool = new ObjectPool(() => BattleSpellArt.CreateMagicOrb(color), _poolRoot, 4, "BasicAttack_" + spellId);
+            }
+            else if (spellId == SpellIds.S07_Gatling)
             {
                 pool = new ObjectPool(BattleSpellArt.CreateBullet, _poolRoot, projectilePrewarm, "GatlingBullet");
             }
@@ -660,7 +665,7 @@ namespace SpellboundVR.Presentation
             {
                 // S09 타워 버프 상자 · H01 빙결 — 타워 크기에 맞춤 (프리팹은 1m 상자 · 반경 1m 기준)
                 view.BuffFx = CreateStatusFx("VFX_S09_TowerBuff_Loop", holder);
-                if (view.BuffFx != null) view.BuffFx.transform.localScale = new Vector3(Mathf.Max(2f, size.x * 1.25f), size.y * 1.08f, Mathf.Max(2f, size.z * 1.25f));
+                if (view.BuffFx != null) view.BuffFx.transform.localScale = new Vector3(Mathf.Max(1.6f, size.x * 1.0f), size.y * 1.08f, Mathf.Max(1.6f, size.z * 1.0f));
                 view.FreezeFx = CreateStatusFx("VFX_H01_Freeze_Loop", holder);
                 if (view.FreezeFx != null) view.FreezeFx.transform.localScale = Vector3.one * Mathf.Max(1.5f, Mathf.Max(size.x, size.z) * 0.8f);
             }

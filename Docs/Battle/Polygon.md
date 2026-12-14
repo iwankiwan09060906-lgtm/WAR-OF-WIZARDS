@@ -39,7 +39,7 @@
 
 - 로비 인원 버튼 **다인전** (`MatchContext.Players = 6` = 다인전 표시, `ArenaMode.Polygon`). 랭킹전 · 친선전 · 봇 연습전이 모두 따른다.
 - 백엔드: `{format: "poly"}` 또는 `{players: 6}` → 다인전 큐 (`max_players = 6` 이 모드 표시, 실제 자리 수는 `match_session_players`). 사람을 6명까지 모으고, `matchmaking.bot_timeout` 이 지나면 모인 사람으로 시작하되 3명이 안 되면 봇으로 3명까지 (`seat_target`). 친선전 방은 6자리, 시작할 때 3명 미만이면 봇.
-- 게임 서버: `-polygon` (세션 `이름-poly`, 로그 `server_poly.log`). `StartServer.bat` 이 4인 · 1:1 과 같이 켠다. 서버 빌드 메뉴가 `RunServerPolygon.bat` 도 만든다.
+- 게임 서버: `-polygon` (세션 `이름-poly`, 로그 `server_poly.log`). `StartServer.bat` 이 다인전이 매칭될 때마다 그 경기 서버를 켠다 (Fusion 정원 6명 = `TeamUtil.TeamCount`). 서버 빌드 메뉴가 `RunServerPolygon.bat` 도 만든다.
 - 게임 서버의 30초 AI 채우기는 **3명까지만** (`NetworkMatchState.TickBotFill`). 3명이 되면 카운트다운, 그 사이 들어온 사람도 낀다. 경기가 시작된 뒤 들어온 사람은 끼지 않고 관전한다.
 - 봇 연습전(오프라인)은 빈자리를 모두 AI 로 채워 정육각형.
 

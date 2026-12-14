@@ -27,6 +27,12 @@ namespace SpellboundVR.Spells
         public const int H05_Rage = 105;
         public const int H06_SummonTower = 106;
 
+        /// <summary>자유 이동전 기본 공격 (카탈로그에 없는 연출 전용 id): 불 · 얼음 · 숲 마법탄을 번갈아 쏜다</summary>
+        public const int BasicFire = 96;
+        public const int BasicFrost = 97;
+        public const int BasicNature = 98;
+        public static bool IsBasicAttack(int spellId) => spellId >= BasicFire && spellId <= BasicNature;
+
         public static bool IsHighPowerId(int spellId) => spellId > 100;
 
         /// <summary>3 → "S03", 102 → "H02"</summary>

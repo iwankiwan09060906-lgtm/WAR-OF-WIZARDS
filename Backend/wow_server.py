@@ -93,24 +93,30 @@ POLY_PLAYERS = 6
 POLY_MIN_PLAYERS = 3
 # 2대2 팀전: max_players = 5 가 이 모드의 표시 (format "2v2"). 자리는 4개, 게임 서버 접속 순서 1 · 3번째와 2 · 4번째가 한 편
 TEAM2_PLAYERS = 5
+# 자유 이동전: max_players = 7 이 이 모드의 표시 (format "free"). 자리는 2개 (1:1 전장에서 자유 이동)
+FREE_PLAYERS = 7
 
 
 def is_poly(n):
-    return (n or 0) >= POLY_PLAYERS
+    return n == POLY_PLAYERS
 
 
 def is_team2(n):
     return n == TEAM2_PLAYERS
 
 
+def is_free(n):
+    return n == FREE_PLAYERS
+
+
 def seats_of(n):
-    """방 · 게임의 자리 수 (2대2 표시 5 → 4자리)"""
-    return 4 if is_team2(n) else n
+    """방 · 게임의 자리 수 (2대2 표시 5 → 4자리, 자유 이동전 표시 7 → 2자리)"""
+    return 4 if is_team2(n) else 2 if is_free(n) else n
 
 
 def mode_marker(n):
-    """match_sessions.max_players 에 남길 모드 표시 (다인전 · 2대2), 그 밖에는 None = 자리 수"""
-    return n if is_poly(n) or is_team2(n) else None
+    """match_sessions.max_players 에 남길 모드 표시 (다인전 · 2대2 · 자유 이동전), 그 밖에는 None = 자리 수"""
+    return n if is_poly(n) or is_team2(n) or is_free(n) else None
 
 
 def seat_target(n, humans):
@@ -1087,7 +1093,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
         if path == "/api/health" or path == "/health":
             self.send_json(200, {
                 "status": "UP",
-                "server": "War of Wizards Unified Final Server",
+                "server": "SpellBound Unified Final Server",
                 "version": "1.0.0-final",
                 "time": datetime.utcnow().isoformat() + "Z",
                 "clients_connected": len(SSE_CLIENTS)
@@ -1933,7 +1939,7 @@ class WowHttpHandler(BaseHTTPRequestHandler):
                     if result not in ("WIN", "LOSE", "DRAW"):
                         return self.send_error_json(400, "result 는 WIN · LOSE · DRAW 중 하나입니다.")
                     n = s["max_players"] or 2
-                    if is_team2(n):  # 2대2: 등수 없이 편의 승 · 패로 (1:1 과 같은 ±)
+                    if is_team2(n) or is_free(n):  # 2대2 · 자유 이동전: 등수 없이 승 · 패로 (1:1 과 같은 ±)
                         n = 2
                     elif is_poly(n):   # 다인전: 실제 자리 수 (모인 인원)
                         n = conn.execute("SELECT COUNT(*) AS k FROM match_session_players WHERE match_id = ?", (match_id,)).fetchone()["k"]
@@ -2473,6 +2479,8 @@ def players_of(body):
     s = str(raw).lower()
     if "poly" in s:
         return POLY_PLAYERS
+    if s in ("free", str(FREE_PLAYERS)):
+        return FREE_PLAYERS
     if s in ("2v2", "team2", "team", str(TEAM2_PLAYERS)):
         return TEAM2_PLAYERS
     if "v" in s and "ffa" not in s:          # "1v1" = 2명, "1v1v1v1" = 4명
@@ -2486,7 +2494,7 @@ def players_of(body):
 
 
 def format_name(n):
-    return "poly" if is_poly(n) else "2v2" if is_team2(n) else "1v1" if n == 2 else f"ffa{n}"
+    return "poly" if is_poly(n) else "2v2" if is_team2(n) else "free" if is_free(n) else "1v1" if n == 2 else f"ffa{n}"
 
 
 def bot_seat(rating):
@@ -2526,6 +2534,7 @@ def create_match_session(room, seats, mode="ranked", max_players=None):
         conn.commit()
     broadcast_sse("match", {"action": "matched", "matchId": mid, "roomCode": room, "players": ids,
                             "bot": len(ids) == 1, "maxPlayers": max_players or n})
+    launch_match_server(mid, max_players or n)
     return mid
 
 
@@ -2618,7 +2627,7 @@ def matched_payload(seats, me_id, room, mid, members, max_players=None):
     out = {"state": "matched", "opponentNickname": " · ".join(o["nickname"] for o in opponents),
            "opponentRating": round(sum(o["rating"] for o in opponents) / len(opponents)),
            "bot": all(o["bot"] for o in opponents), "roomCode": room, "matchId": mid,
-           "maxPlayers": n, "format": format_name(n), "seat": my_seat, "opponents": opponents}
+           "maxPlayers": n, "format": format_name(n), "seat": my_seat, "opponents": opponents, "session": match_session_name(mid)}
     human = next((o for o in opponents if not o["bot"]), None)
     if human:
         out["opponentPlayerId"] = human["playerId"]
@@ -2694,7 +2703,8 @@ def room_view(conn, r):
     n = r["max_players"] or 2
     res.update({"hostNickname": host["nickname"], "hostRating": host["rating"],
                 "guestNickname": guest["nickname"] if guest else None, "guestRating": guest["rating"] if guest else None,
-                "maxPlayers": n, "format": format_name(n), "members": members, "matchId": r["match_id"] or 0})
+                "maxPlayers": n, "format": format_name(n), "members": members, "matchId": r["match_id"] or 0,
+                "session": match_session_name(r["match_id"])})
     return res
 
 
@@ -2890,11 +2900,77 @@ def lan_addresses():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 게임 서버 (Unity 서버 빌드) — StartServer.bat 이 --game-servers 로 켜면 창 없이 같이 띄우고 돌본다
+# 게임 서버 (Unity 서버 빌드) — StartServer.bat 이 --game-servers 로 켜면, 경기가 매칭될 때마다 그 경기 전용 서버를
+# 창 없이 하나 띄우고 (세션 = match_session_name), 경기가 끝나면 끈다. 매칭된 경기가 없으면 게임 서버는 하나도 돌지 않는다.
 # ─────────────────────────────────────────────────────────────────────────────
 GAME_SERVER_DIR = os.path.join(os.path.dirname(SERVER_DIR), "Builds", "Server")
 GAME_SERVER_EXE = "SpellboundServer.exe"
-GAME_SERVER_MODES = (("-ffa", "server.log"), ("-duel", "server_1v1.log"), ("-polygon", "server_poly.log"), ("-team2", "server_2v2.log"))   # 서버 하나가 한 종류만 연다
+GAME_SERVER_FLAGS = {2: "-duel", TEAM2_PLAYERS: "-team2", POLY_PLAYERS: "-polygon", FREE_PLAYERS: "-free"}   # 그 밖(3 · 4인 개인전) = -ffa
+GAME_SERVER_MAX_SECONDS = 30 * 60   # 결과 보고 없이 끊긴 경기(헤드셋 꺼짐 등)의 서버도 이만큼 지나면 끈다 (경기 시간 초과 15분 + 대기)
+GAME_SERVER_TAG = uuid.uuid4().hex[:6]   # 같은 Photon AppId 를 쓰는 다른 PC 의 백엔드와 세션 이름(경기 번호)이 겹치지 않게
+MATCH_SERVERS = {}                       # matchId → (Popen, 켠 시각)
+MATCH_SERVERS_LOCK = threading.Lock()
+_adopt_game_server = None                # start_game_servers 가 채운다. None = 경기별 서버 끔 (클라이언트는 예전 고정 세션 · RunServer.bat)
+
+
+def match_session_name(mid):
+    """클라이언트가 접속할 Fusion 세션 이름 (모드 꼬리 -poly 등은 Unity SessionFor 가 붙인다). 경기별 서버가 꺼져 있으면 ''"""
+    return f"wow-{GAME_SERVER_TAG}-m{mid}" if _adopt_game_server and mid else ""
+
+
+def launch_match_server(mid, n):
+    """경기 하나 = 게임 서버 하나. 실패해도 매칭은 막지 않는다 (클라이언트가 '서버를 찾지 못함'을 보여 준다)"""
+    if not _adopt_game_server:
+        return
+    if os.path.exists(os.path.join(GAME_SERVER_DIR, ".building")):
+        print(f"[!] 경기 #{mid}: 서버 빌드 중이라 게임 서버를 켜지 않았습니다")
+        return
+    flag = GAME_SERVER_FLAGS.get(n, "-ffa")
+    log = os.path.join(GAME_SERVER_DIR, "logs", f"m{mid}.log")
+    try:
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        process = subprocess.Popen([os.path.join(GAME_SERVER_DIR, GAME_SERVER_EXE), "-server", flag, "-session", match_session_name(mid),
+                                    "-batchmode", "-nographics", "-logFile", log],
+                                   cwd=GAME_SERVER_DIR, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        print(f"[!] 경기 #{mid} 게임 서버를 켜지 못했습니다: {e}")
+        return
+    _adopt_game_server(process)
+    with MATCH_SERVERS_LOCK:
+        MATCH_SERVERS[mid] = (process, time.time())
+        count = len(MATCH_SERVERS)
+    print(f"[*] 경기 #{mid} 게임 서버 켬 ({flag}, 세션 {match_session_name(mid)}) — 지금 {count}개, 로그 Builds/Server/logs/m{mid}.log")
+
+
+def _reap_match_servers():
+    while True:
+        time.sleep(5)
+        try:
+            reap_match_servers_once()
+        except Exception:
+            traceback.print_exc()
+
+
+def reap_match_servers_once():
+    """끝난 경기(ENDED · CANCELLED) · 너무 오래된 경기의 서버를 끄고, 스스로 꺼진 서버를 목록에서 뺀다"""
+    with MATCH_SERVERS_LOCK:
+        running = list(MATCH_SERVERS.items())
+    if not running:
+        return
+    with get_db() as conn:
+        marks = ",".join("?" * len(running))
+        status = {r["id"]: r["status"] for r in
+                  conn.execute(f"SELECT id, status FROM match_sessions WHERE id IN ({marks})", [m for m, _ in running])}
+    for mid, (process, started) in running:
+        over = status.get(mid) in (None, "ENDED", "CANCELLED") or time.time() - started > GAME_SERVER_MAX_SECONDS
+        if process.poll() is None and not over:
+            continue
+        if process.poll() is None:
+            process.kill()
+        with MATCH_SERVERS_LOCK:
+            MATCH_SERVERS.pop(mid, None)
+            count = len(MATCH_SERVERS)
+        print(f"[*] 경기 #{mid} 게임 서버 끔 ({status.get(mid) or '기록 없음'}) — 지금 {count}개")
 
 
 def _job_that_ends_with_me():
@@ -2922,49 +2998,15 @@ def _job_that_ends_with_me():
     return lambda process: kernel32.AssignProcessToJobObject(job, int(process._handle))
 
 
-def _keep_game_server(exe, mode, log, adopt):
-    """게임 서버 하나를 띄우고, 꺼지면 다시 켠다. 서버 빌드 중(.building)에는 기다린다."""
-    while True:
-        if os.path.exists(os.path.join(GAME_SERVER_DIR, ".building")):
-            time.sleep(3)
-            continue
-        started = time.time()
-        process = subprocess.Popen([exe, "-server", mode, "-batchmode", "-nographics", "-logFile", os.path.join(GAME_SERVER_DIR, log)],
-                                   cwd=GAME_SERVER_DIR, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        adopt(process)
-        process.wait()
-        crashed = time.time() - started < 10
-        print(f"[*] 게임 서버 {mode} 가 꺼졌습니다 — {'30' if crashed else '3'}초 뒤 다시 켭니다 (로그: {log})")
-        time.sleep(30 if crashed else 3)
-
-
 def start_game_servers():
-    exe = os.path.join(GAME_SERVER_DIR, GAME_SERVER_EXE)
-    if not os.path.exists(exe):
+    """경기별 게임 서버 켜기 (create_match_session → launch_match_server) + 끝난 경기 서버 정리"""
+    global _adopt_game_server
+    if not os.path.exists(os.path.join(GAME_SERVER_DIR, GAME_SERVER_EXE)):
         print("    - 게임 서버: 서버 빌드가 없습니다 (Unity 메뉴 Spellbound > Build > PC Server). 봇 연습만 됩니다.")
         return
-    running = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {GAME_SERVER_EXE}", "/NH"], capture_output=True, text=True, errors="replace").stdout
-    if GAME_SERVER_EXE.lower() in running.lower():
-        print("    - 게임 서버: 이미 켜져 있어 그대로 둡니다")
-        return
-    adopt = _job_that_ends_with_me()
-    modes = [m for m in GAME_SERVER_MODES if _build_knows(m[0])]
-    for mode, log in modes:
-        threading.Thread(target=_keep_game_server, args=(exe, mode, log, adopt), daemon=True).start()
-    print(f"    - 게임 서버: {' · '.join(m for m, _ in modes)} 를 창 없이 켰습니다 (이 창을 닫으면 같이 꺼집니다)")
-    if len(modes) < len(GAME_SERVER_MODES):
-        print("      (예전 서버 빌드라 2대2(-team2) 서버는 켜지 않았습니다 — Unity 메뉴 Spellbound > Build > PC Server 로 다시 빌드)")
-
-
-def _build_knows(mode):
-    """예전 서버 빌드는 모르는 인자를 무시하고 4인 개인전으로 켜져 진짜 4인 서버와 세션이 겹친다 — 빌드의 코드에 그 인자가 있는지 본다"""
-    if mode != "-team2":
-        return True
-    try:
-        with open(os.path.join(GAME_SERVER_DIR, "SpellboundServer_Data", "Managed", "Assembly-CSharp.dll"), "rb") as f:
-            return mode.encode("utf-16-le") in f.read()
-    except OSError:
-        return True   # IL2CPP 등 확인할 수 없으면 켠다
+    _adopt_game_server = _job_that_ends_with_me()   # 이 창을 닫으면 경기 서버도 같이 꺼진다
+    threading.Thread(target=_reap_match_servers, daemon=True).start()
+    print("    - 게임 서버: 경기가 매칭될 때마다 그 경기 전용 서버를 켜고 끝나면 끕니다 (1:1 · 4인 · 다인전 · 2대2 · 자유 이동전)")
 
 
 def main():
@@ -2984,7 +3026,7 @@ def main():
             pass
 
     print("=================================================================")
-    print(" War of Wizards (워 오브 위자드) - 통합 백엔드 올인원 서버")
+    print(" SpellBound (스펠바운드) - 통합 백엔드 올인원 서버")
     print("=================================================================")
     print(f"[*] SQLite 데이터베이스 초기화 중... ({DB_FILE})")
     init_db()

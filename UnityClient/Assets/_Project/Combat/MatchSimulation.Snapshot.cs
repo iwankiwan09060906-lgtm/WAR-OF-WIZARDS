@@ -53,6 +53,14 @@ namespace SpellboundVR.Combat
                 ps.PenX = (sbyte)Mathf.RoundToInt(Mathf.Clamp(p.Preview.PenX, -1f, 1f) * 100f);
                 ps.PenY = (sbyte)Mathf.RoundToInt(Mathf.Clamp(p.Preview.PenY, -1f, 1f) * 100f);
                 ps.PenStroke = (byte)p.Preview.Stroke;
+                if (Arena.IsFree)
+                {
+                    Vector2 pos = Arena.PlayerPosition((Team)t, p.WorldColumn);
+                    ps.PosU = (short)Mathf.RoundToInt(pos.x / PlayerSnap.PosScale);
+                    ps.PosV = (short)Mathf.RoundToInt(pos.y / PlayerSnap.PosScale);
+                    ps.RespawnIn = p.RespawnAt > _matchTime ? (byte)Mathf.Min(255, Mathf.CeilToInt(p.RespawnAt - _matchTime)) : (byte)0;
+                    ps.PosSerial = p.PosSerial;
+                }
                 s.Names[t] = Names[t];
                 ps.AfkSecondsLeft = _phase == MatchPhase.Playing ? AfkMonitor.SecondsLeft(p, _matchTime, Rules) : -1f;
 
@@ -71,6 +79,7 @@ namespace SpellboundVR.Combat
                 if (p.BlindUntil > _matchTime) flags |= PlayerFlags.Blind;
                 if (p.HasFocus) flags |= PlayerFlags.Focus;
                 if (_status.HasStatusEffect(p.Id, ReflectBarrierEffect.Id)) flags |= PlayerFlags.Reflect;
+                if (p.FrozenUntil > _matchTime) flags |= PlayerFlags.Frozen;
                 ps.Flags = flags;
 
                 for (int i = 0; i < DeckData.SlotCount; i++)

@@ -25,6 +25,7 @@ namespace SpellboundVR.Input
         public Camera viewCamera;
         [Tooltip("그린 궤적을 카메라 앞 몇 m에 표시할지")]
         public float drawDisplayDistance = 1.2f;
+        private float _rightDownAt = -999f;
         public float minStrokeSizePixels = 40f;
 
         public event Action OnPinchStarted;
@@ -61,7 +62,10 @@ namespace SpellboundVR.Input
 
             if (KeyInput.Down(Key.F)) OnFistDetected?.Invoke();
             if (KeyInput.Down(Key.G)) OnPointDetected?.Invoke();
-            if (KeyInput.Down(Key.X) || KeyInput.MouseDown(1)) OnPalmOpenDetected?.Invoke();
+            // 우클릭을 짧게 눌렀다 떼면 취소 — 누른 채 끌면 시점 회전 (DesktopLook · FreeMoveController)
+            if (KeyInput.MouseDown(1)) _rightDownAt = Time.unscaledTime;
+            bool rightTap = KeyInput.MouseUp(1) && Time.unscaledTime - _rightDownAt < 0.25f;
+            if (KeyInput.Down(Key.X) || rightTap) OnPalmOpenDetected?.Invoke();
             if (KeyInput.Down(Key.A)) OnMoveGesture?.Invoke(-1);
             if (KeyInput.Down(Key.D)) OnMoveGesture?.Invoke(1);
 

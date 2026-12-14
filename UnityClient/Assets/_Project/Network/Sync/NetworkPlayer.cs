@@ -64,7 +64,7 @@ namespace SpellboundVR.Network
         }
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        public void RPC_RequestCast(int spellId, byte slotIndex, byte localColumn, float depth)
+        public void RPC_RequestCast(int spellId, byte slotIndex, byte localColumn, float depth, UnityEngine.Vector2 point)
         {
             var state = NetworkMatchState.Instance;
             if (state == null) return;
@@ -74,16 +74,17 @@ namespace SpellboundVR.Network
                 SlotIndex = slotIndex,
                 TargetColumn = (Column)localColumn,
                 TargetDepth = depth,
+                TargetPoint = point,
             };
             state.ServerRequestCast(Object.InputAuthority, request);
         }
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        public void RPC_RequestMove(sbyte direction)
+        public void RPC_RequestMove(sbyte direction, UnityEngine.Vector2 target)
         {
             var state = NetworkMatchState.Instance;
             if (state == null) return;
-            state.ServerRequestMove(Object.InputAuthority, new MoveRequest { Direction = direction });
+            state.ServerRequestMove(Object.InputAuthority, new MoveRequest { Direction = direction, Target = target });
         }
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]

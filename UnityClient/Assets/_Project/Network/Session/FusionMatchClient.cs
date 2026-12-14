@@ -25,13 +25,13 @@ namespace SpellboundVR.Network
         public void RequestCast(in SpellCastRequest request)
         {
             if (!IsReady) return;
-            _player.RPC_RequestCast(request.SpellId, (byte)request.SlotIndex, (byte)request.TargetColumn, request.TargetDepth);
+            _player.RPC_RequestCast(request.SpellId, (byte)request.SlotIndex, (byte)request.TargetColumn, request.TargetDepth, request.TargetPoint);
         }
 
         public void RequestMove(in MoveRequest request)
         {
             if (!IsReady) return;
-            _player.RPC_RequestMove(request.Direction);
+            _player.RPC_RequestMove(request.Direction, request.Target);
         }
 
         public void ReportActivity()

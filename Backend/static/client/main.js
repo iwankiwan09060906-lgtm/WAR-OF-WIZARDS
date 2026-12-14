@@ -87,7 +87,7 @@ async function route() {
   const root = document.createElement("div");
   root.className = "screen";
   app.appendChild(root);
-  document.title = page.title ? `${page.title} · Draw Your Spell` : "Draw Your Spell";
+  document.title = page.title ? `${page.title} · SpellBound` : "SpellBound";
   current = { name, page, cleanup: page.render(root) || null };
   devBar(name);
 }

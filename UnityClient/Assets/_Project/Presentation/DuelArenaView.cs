@@ -1,6 +1,8 @@
-// 1:1 전장 너비 맞추기 — 씬 아트(발판 · 레인 띠 · 다리 바닥 · 벽 · 절벽)는 만들 때의 열 간격(Home_Commander_R 의 x)으로 놓여 있다.
-// ArenaLayout.columnSpacing 이 그와 다르면 실행 중에 좌우 발판 · 레인 띠를 옮기고 바닥 아트를 옆으로 늘린다 (표시 전용 — 판정은 ArenaGeometry).
-// 씬을 새 간격으로 다시 만들면(Spellbound > 5 · 6 메뉴) 비율이 1 이 되어 아무것도 하지 않는다.
+// 1:1 전장 너비 맞추기 — 발판 · 레인 띠는 만들 때의 열 간격(Home_Commander_R 의 x)으로 놓여 있다.
+// ArenaLayout.columnSpacing 이 그와 다르면 실행 중에 좌우 발판 · 레인 띠를 옮긴다 (표시 전용 — 판정은 ArenaGeometry).
+// 바닥 아트(Art_Bridge)는 아트 빌더가 ArenaLayout.columnSpacing 으로 만들므로 1:1 은 그대로 둔다.
+// 자유 이동전: 바닥 끝 벽이 이동 한계(MaxU) 바로 바깥에 오도록 바닥을 좌우로 늘리고 벽 · 절벽을 바깥으로 옮긴다
+// (그래서 아트는 Batching Static 이 아니어야 한다 — 정적 배칭된 메시는 실행 중에 움직이지 않는다).
 
 using SpellboundVR.Core;
 using UnityEngine;
@@ -18,30 +20,87 @@ namespace SpellboundVR.Presentation
             var arena = GameObject.Find("/Arena");
             if (arena == null) return;
             var root = arena.transform;
-            RedressFloor(root);
+            RedressFloor(root, ModeAtmosphere.For(session.Arena.Mode));
             ArenaFloorArt.SetInlay(_floor, session.Arena.ToWorld(session.Arena.Center), session.Arena.ColumnSpacing * 1.2f, 4);
             var reference = root.Find("Home/Home_Commander_R");
             float built = reference != null ? Mathf.Abs(reference.localPosition.x) : 0f;
             float spacing = session.Arena.ColumnSpacing;
-            if (built >= 0.1f && Mathf.Abs(built - spacing) >= 0.01f) FitWidth(root, spacing / built);
-            SeatBorderBlocks(root, session.Arena.GroundY);
+            if (session.Arena.IsFree)
+            {
+                // 자유 이동전: 발판 · 3열 레인 띠 없이 바닥만 넓게 — 벽 안쪽 면이 플레이어 이동 한계 바로 바깥에 오게
+                // (토네이도에 밀려도 벽에 막혀 선 것처럼 보인다. 씬은 전투가 끝나면 다시 불러온다)
+                var ground = root.Find("Art_Bridge/Art_Ground");
+                float half = ground != null && ground.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null
+                    ? mf.sharedMesh.bounds.extents.x * ground.localScale.x : 0f;
+                float rim = SideWallDepth(root) + 0.1f; // 벽 안쪽 면 ≈ MaxU — 이동 한계(MaxU - 0.6)에 선 플레이어가 벽에 붙어 선다
+                WidenArt(root, half > 1f ? (session.Arena.MaxU + rim) / half : SpellboundVR.Arena.ArenaGeometry.FreeWidthScale);
+                SeatBorderBlocks(root, session.Arena.GroundY);
+                var decor = root.Find("Art_Bridge/Art_Decor"); // 어깨에 흩어진 바위 — 넓힌 전장에선 경계가 지저분해 보인다
+                if (decor != null) decor.gameObject.SetActive(false);
+                foreach (var side in new[] { "Home", "Away" })
+                    foreach (var slot in new[] { "L", "C", "R" })
+                    {
+                        var platform = root.Find(side + "/" + side + "_Commander_" + slot);
+                        if (platform != null) platform.gameObject.SetActive(false);
+                    }
+                var lanes = root.Find("Lanes");
+                if (lanes != null) lanes.gameObject.SetActive(false);
+            }
+            else if (built >= 0.1f && Mathf.Abs(built - spacing) >= 0.01f) FitWidth(root, spacing / built);
+        }
+
+        /// <summary>옆벽(전장 길이 방향으로 놓인 토막) 두께 — 좌우 방향 크기</summary>
+        private static float SideWallDepth(Transform root)
+        {
+            var art = root.Find("Art_Bridge");
+            var walls = art != null ? art.Find("Art_Walls") : null;
+            if (walls == null) return 1f;
+            Vector3 r = art.right;
+            foreach (Transform piece in walls)
+            {
+                if (!piece.name.EndsWith("Wall") || Mathf.Abs(Vector3.Dot(piece.right, r)) > 0.3f) continue;
+                var renderers = piece.GetComponentsInChildren<Renderer>();
+                if (renderers.Length == 0) continue;
+                Bounds b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                return 2f * (Mathf.Abs(r.x) * b.extents.x + Mathf.Abs(r.y) * b.extents.y + Mathf.Abs(r.z) * b.extents.z);
+            }
+            return 1f;
         }
 
         private static void FitWidth(Transform root, float k)
         {
-
             foreach (var side in new[] { "Home", "Away" })
                 foreach (var slot in new[] { "L", "R" })
                     StretchX(root.Find(side + "/" + side + "_Commander_" + slot), k, false);
             var lanes = root.Find("Lanes");
             if (lanes != null)
                 foreach (Transform lane in lanes) StretchX(lane, k, true);
+        }
+
+        /// <summary>바닥 덩어리는 옆으로 늘리고, 벽 · 바위 · 먼 절벽은 늘리지 않고 바깥으로 옮긴다 (앞뒤 벽 토막은 길이 방향으로 늘린다)</summary>
+        private static void WidenArt(Transform root, float k)
+        {
             var art = root.Find("Art_Bridge");
-            if (art != null)
+            if (art == null) return;
+            StretchX(art.Find("Art_Ground"), k, true);
+            foreach (var group in new[] { "Art_Walls", "Art_FarCliffs" })
             {
-                var s = art.localScale;
-                s.x *= k;
-                art.localScale = s;
+                var parent = art.Find(group);
+                if (parent == null) continue;
+                foreach (Transform piece in parent)
+                {
+                    var p = piece.localPosition;
+                    p.x *= k;
+                    piece.localPosition = p;
+                    // 앞뒤 벽 (토막의 로컬 x 가 월드 x 를 따라 놓인 것) — 길이 방향으로 늘려 빈틈을 메운다
+                    if (group == "Art_Walls" && piece.name.EndsWith("Wall") && Mathf.Abs(Vector3.Dot(piece.right, art.right)) > 0.7f)
+                    {
+                        var s = piece.localScale;
+                        s.x *= k;
+                        piece.localScale = s;
+                    }
+                }
             }
         }
 
@@ -71,19 +130,19 @@ namespace SpellboundVR.Presentation
             }
         }
 
-        private void RedressFloor(Transform root)
+        private void RedressFloor(Transform root, ModeAtmosphere.Theme theme)
         {
             var ground = root.Find("Art_Bridge/Art_Ground") ?? root.Find("Art_Ground") ?? root.Find("Ground");
             if (ground == null || !ground.TryGetComponent<Renderer>(out var renderer)) return;
             var materials = renderer.sharedMaterials;
             if (materials.Length == 0) return;
             int floor = materials.Length - 1;
-            _floor = ArenaFloorArt.Create(materials[floor], new Color(0.51f, 0.50f, 0.455f));
+            _floor = ArenaFloorArt.Create(materials[floor], theme.Stone);
             if (_floor == null) return;
             materials[floor] = _floor;
             if (floor > 0)
             {
-                _rock = ArenaFloorArt.Create(materials[0], new Color(0.32f, 0.33f, 0.32f), false);
+                _rock = ArenaFloorArt.Create(materials[0], theme.Rock, false);
                 if (_rock != null) materials[0] = _rock;
             }
             renderer.sharedMaterials = materials;

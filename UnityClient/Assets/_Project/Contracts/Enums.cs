@@ -54,6 +54,8 @@ namespace SpellboundVR.Contracts
         Disconnect,
         Draw,
         Void,
+        /// <summary>자유 이동전: 넥서스 파괴 (플레이어는 쓰러져도 부활한다)</summary>
+        NexusDestroyed,
     }
 
     /// <summary>

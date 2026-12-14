@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 > nul
-title War of Wizards - Backend Server (AI: VLM 전략 코치 + 서버 MediaPipe)
+title SpellBound - Backend Server (AI: VLM 전략 코치 + 서버 MediaPipe)
 cd /d "%~dp0"
 rem 서버 본체는 표준 라이브러리만 쓴다. 이 실행기는 MediaPipe 손 추적기와 같은 가상환경(.venv)에서 서버를 띄워
 rem  - /api/mediapipe/frame (카메라 프레임 → 손 추적)
@@ -19,7 +19,7 @@ echo [*] MediaPipe · anthropic 패키지를 설치합니다...
 if errorlevel 1 goto fail
 :run
 echo ==============================================================
-echo  War of Wizards 백엔드 서버 + AI (VLM 전략 코치 · 서버 MediaPipe)
+echo  SpellBound 백엔드 서버 + AI (VLM 전략 코치 · 서버 MediaPipe)
 echo ==============================================================
 echo [*] 웹 브라우저 접속: http://localhost:8080/
 if "%ANTHROPIC_API_KEY%"=="" echo [i] ANTHROPIC_API_KEY 가 없어 전략 코치는 규칙 AI 로 답합니다. (Claude: set ANTHROPIC_API_KEY=키 후 다시 실행)

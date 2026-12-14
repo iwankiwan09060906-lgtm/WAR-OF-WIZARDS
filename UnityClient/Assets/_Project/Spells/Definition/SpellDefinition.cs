@@ -367,7 +367,7 @@ namespace SpellboundVR.Spells
             d.Executor = SpellExecutorType.Projectile;
             d.Behavior = SpellBehaviorType.MultiShotFrontFirst;
             d.Dodgeable = true;
-            d.BaseDamage = 5.5f;
+            d.BaseDamage = 8f;
             d.ProjectileSpeed = 27f;
             d.ShotCount = 48;
             d.ShotInterval = 0.034f;

@@ -140,6 +140,61 @@ namespace SpellboundVR.Presentation
             return (roofLevel - floorLevel) * scale.y;
         }
 
+        public static Color BasicAttackColor(int spellId) =>
+            spellId == Spells.SpellIds.BasicFrost ? new Color(0.35f, 0.75f, 1f) :
+            spellId == Spells.SpellIds.BasicNature ? new Color(0.4f, 1f, 0.45f) : new Color(1f, 0.5f, 0.12f);
+
+        /// <summary>자유 이동전 기본 공격 마법탄: 빛나는 심 + 반투명 외피 + 꼬리</summary>
+        public static GameObject CreateMagicOrb(Color color)
+        {
+            var orb = new GameObject("MagicOrb");
+            var core = new Material(FallbackVisuals.Opaque(Color.Lerp(color, Color.white, 0.45f))); // 캐시된 공용 재질은 건드리지 않는다
+            core.EnableKeyword("_EMISSION");
+            core.SetColor("_EmissionColor", color * 2.2f);
+            Part(orb.transform, PrimitiveType.Sphere, "Core", core, Vector3.zero, Vector3.one * 0.22f);
+            Part(orb.transform, PrimitiveType.Sphere, "Glow", FallbackVisuals.Transparent(new Color(color.r, color.g, color.b, 0.35f)),
+                 Vector3.zero, Vector3.one * 0.46f);
+            AddTrail(orb, new Color(color.r, color.g, color.b, 0.85f), new Color(color.r, color.g, color.b, 0f), 0.2f, 0.22f);
+            AddSparkles(orb.transform, color);
+            return orb;
+        }
+
+        /// <summary>마법탄 뒤로 흩날리는 작은 불꽃 (월드 공간 — 지나간 자리에 남는다)</summary>
+        private static void AddSparkles(Transform parent, Color color)
+        {
+            var go = new GameObject("Sparkles");
+            go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.maxParticles = 60;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.25f, 0.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 1.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.1f);
+            main.startColor = new ParticleSystem.MinMaxGradient(color, Color.Lerp(color, Color.white, 0.7f));
+            var emission = ps.emission;
+            emission.rateOverTime = 60f; // 거리 기준으로 뿜으면 풀에서 꺼내 옮길 때 줄이 생긴다
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.1f;
+            var fade = ps.colorOverLifetime;
+            fade.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            fade.color = new ParticleSystem.MinMaxGradient(g);
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.2f));
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = FallbackVisuals.Transparent(Color.white);
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            ps.Play();
+        }
+
         public static GameObject CreateTurretBolt()
         {
             var bolt = new GameObject("TurretBolt");

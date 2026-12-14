@@ -58,6 +58,7 @@ namespace SpellboundVR.Network
                 _connecting = false;
                 if (task.Result) yield break;
                 Status = "Connect failed, retry " + _attempts + "/" + maxRetries;
+                Debug.Log("[ClientConnector] " + Status);
                 _session.Events.RaiseLocalRejection("Server not found - retrying");
                 yield return new WaitForSeconds(retryDelaySeconds);
             }
@@ -69,7 +70,7 @@ namespace SpellboundVR.Network
             switch (reason)
             {
                 case ShutdownReason.GameNotFound:
-                    return "PC 게임 서버를 찾지 못했습니다. PC에서 SpellboundServer(RunServer.bat)를 먼저 켜 주세요.";
+                    return "경기 서버를 찾지 못했습니다 (켜지는 중이면 곧 다시 시도합니다). PC 에서 StartServer.bat 이 켜져 있는지 확인하세요.";
                 case ShutdownReason.GameIsFull: return "서버 방이 가득 찼습니다.";
                 case ShutdownReason.GameClosed: return "서버 방이 닫혀 있습니다.";
                 case ShutdownReason.PhotonCloudTimeout:
@@ -82,21 +83,22 @@ namespace SpellboundVR.Network
 
         private async System.Threading.Tasks.Task<bool> StartRunner()
         {
+            // 러너는 시도마다 따로 만든 오브젝트에 둔다 — 실패한 StartGame 은 러너를 이미 끝내 두고, Shutdown 은 러너의 오브젝트를 지운다.
+            // 예전처럼 이 오브젝트(게임 본체)에 두고 다시 Shutdown 을 기다리면 재시도가 조용히 멈췄다 (경기 서버가 아직 뜨는 중일 때 첫 시도가 실패하는 경우)
             if (_runner != null)
             {
-                await _runner.Shutdown();
-                Destroy(_runner);
-                var oldScene = GetComponent<NetworkSceneManagerDefault>();
-                if (oldScene != null) Destroy(oldScene);
+                if (_runner.IsRunning) await _runner.Shutdown();
+                if (_runner != null) Destroy(_runner.gameObject);
                 await System.Threading.Tasks.Task.Yield();
             }
 
             _viewBound = false;
             _clientBound = false;
-            _runner = gameObject.AddComponent<NetworkRunner>();
+            var runnerGo = new GameObject("[FusionClientRunner]");
+            _runner = runnerGo.AddComponent<NetworkRunner>();
             _runner.ProvideInput = false;
             _runner.AddCallbacks(this);
-            var sceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>();
+            var sceneManager = runnerGo.AddComponent<NetworkSceneManagerDefault>();
 
             Status = "Connecting to '" + _sessionName + "'...";
             Debug.Log("[ClientConnector] " + Status);

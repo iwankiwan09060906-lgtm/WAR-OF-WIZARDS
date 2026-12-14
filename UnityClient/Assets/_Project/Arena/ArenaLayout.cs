@@ -40,6 +40,10 @@ namespace SpellboundVR.Arena
         [Tooltip("타워 · 넥서스 · 상대 아바타 크기 배율 (표시 전용, 판정과 무관). 1:1 보다 가까이 있어 그대로 두면 커 보인다")]
         public float ffaModelScale = 0.65f;
 
+        [Header("자유 이동전 (1:1 전장을 좌우로 ArenaGeometry.FreeWidthScale 배)")]
+        [Tooltip("자유 이동전 눈높이 (m, 지면 기준) — 1:1(발판 위 높은 시점)보다 낮고 타워보다 높게, 이동 중 타워가 시야를 가리지 않게")]
+        public float freeEyeHeight = 6.5f;
+
         [Header("다인전 (정N각형, 3 ~ 6명) — 레인 폭 · 구조물 깊이 · 눈높이 · 모델 배율은 4인 개인전 값을 쓴다")]
         [Tooltip("이웃 사이 거리 = 변 레인 길이 (m)")]
         public float polygonEdgeLength = 32f;

@@ -69,6 +69,7 @@ namespace SpellboundVR.UI
                 var c = FindAnyObjectByType<ClientConnector>();
                 if (c == null) return "PC 게임 서버에 접속하는 중…";
                 if (c.IsConnected) return "서버에 접속했습니다. 상대를 기다리는 중… (30초 안에 안 오면 AI 가 대신 앉습니다)";
+                if (c.Attempts <= 5) return "경기 서버를 준비하는 중…"; // 경기마다 서버를 새로 켜므로 처음 몇 번은 '방 없음'이 정상
                 string fail = string.IsNullOrEmpty(c.LastFailure) ? "" : c.LastFailure + "\n";
                 return fail + $"PC 게임 서버에 접속하는 중… (시도 {c.Attempts}/{c.MaxAttempts})";
             }
@@ -228,8 +229,9 @@ namespace SpellboundVR.UI
             var deck = new int[Deck.DeckData.SlotCount];
             for (int i = 0; i < deck.Length && i < ids.Length; i++) deck[i] = ids[i];
             _boot.LocalPlayerName = MetaState.Nickname;
+            _boot.MatchSession = _online ? ctx.Session : null;
             bool freePractice = skillTest && !ctx.TutorialPractice && _boot.recognizeAllRunes;
-            _boot.BeginBattle(deck, _online, freePractice, ctx.ArenaMode, ctx.TutorialPractice ? 90f : 0f);
+            _boot.BeginBattle(deck, _online, freePractice, ctx.ArenaMode, ctx.TutorialPractice ? 60f : 0f);
             MetaState.ApplySettings(); // 전투용 비네팅 등은 BeginBattle에서 생긴다
 
             _events = _boot.Session != null ? _boot.Session.Events : null;
@@ -392,7 +394,7 @@ namespace SpellboundVR.UI
             if (_online && !_gotPhase && Time.unscaledTime - _battleStartedAt > onlineConnectTimeout)
             {
                 _online = false;
-                LeaveBattle("PC 게임 서버에 연결하지 못했습니다. 서버(RunServer.bat)가 켜져 있는지 확인하세요.");
+                LeaveBattle("PC 게임 서버에 연결하지 못했습니다. 서버 PC 에서 StartServer.bat 이 켜져 있는지 확인하세요.");
                 return;
             }
 
@@ -452,7 +454,7 @@ namespace SpellboundVR.UI
         /// <summary>게임 종료 (확인 창)</summary>
         public void QuitGame()
         {
-            _ui.Confirm("게임 종료", "Draw Your Spell을 종료할까요?", "종료", true, ok =>
+            _ui.Confirm("게임 종료", "SpellBound를 종료할까요?", "종료", true, ok =>
             {
                 if (!ok) return;
                 Debug.Log("[MetaFlow] 게임 종료");
@@ -482,6 +484,7 @@ namespace SpellboundVR.UI
             switch (reason)
             {
                 case MatchEndReason.PlayerDeath: return result == MatchResult.Win ? "상대 마법사를 쓰러뜨렸습니다." : "마법사가 쓰러졌습니다.";
+                case MatchEndReason.NexusDestroyed: return result == MatchResult.Win ? "상대 넥서스를 파괴했습니다." : "넥서스가 파괴되었습니다.";
                 case MatchEndReason.Afk: return result == MatchResult.Win ? "상대가 오래 움직이지 않아 기권했습니다." : "오래 움직이지 않아 기권 처리되었습니다. (AFK)";
                 case MatchEndReason.Disconnect: return result == MatchResult.Win ? "상대의 연결이 끊겼습니다." : "연결이 끊겼습니다.";
                 case MatchEndReason.Draw: return "시간이 다 되어 무승부입니다.";

@@ -133,6 +133,35 @@ namespace SpellboundVR.Core
         [Tooltip("다인전: 플레이어 체력 배율 — 타워가 없어 스킬이 처음부터 100% 들어오므로 오래 버티게")]
         public float PolygonPlayerHpScale = 3f;
 
+        [Header("자유 이동전 — 넥서스 파괴 승리 · 부활 (플레이어는 전장에서 쉽게 쓰러진다)")]
+        [Tooltip("플레이어 체력 배율 — 타워 · 미니언에게도 맞으므로 쉽게 쓰러진다")]
+        public float FreePlayerHpScale = 0.5f;
+        [Tooltip("타워 · 넥서스 체력 배율 — 플레이어 스킬도 맞으므로 단단하게")]
+        public float FreeStructureHpScale = 1.5f; // BotLab freetest: 2.5 면 봇끼리 20분 안에 끝나는 판이 14%, 1.5 면 62%
+        [Tooltip("부활까지 (초) — 강화 단계마다 FreeRespawnPerStage 초씩 늘어난다")]
+        public float FreeRespawnSeconds = 8f;
+        public float FreeRespawnPerStage = 2f;
+        [Tooltip("웨이브마다 가운데 레인 하나에 근접 · 원거리 수")]
+        public int FreeMeleePerWave = 3;
+        public int FreeRangedPerWave = 3;
+        [Tooltip("웨이브 미니언 체력 배율 — 플레이어 스킬 · 기본 공격에 너무 쉽게 녹지 않게")]
+        public float FreeMinionHpScale = 1.25f;
+        [Tooltip("상대 타워 · 넥서스 사거리 안에 서 있으면 저절로 나가는 기본 공격")]
+        public float FreeBasicAttackDamage = 50f;
+        public float FreeBasicAttackInterval = 1f;
+
+
+        /// <summary>자유 이동전 규칙 — 1:1 수치에서 플레이어는 약하게, 구조물은 단단하게, 타워 생존 피해 감소 없음</summary>
+        public void ApplyFreeRules()
+        {
+            PlayerMaxHp *= FreePlayerHpScale;
+            TowerMaxHp *= FreeStructureHpScale;
+            NexusMaxHp *= FreeStructureHpScale;
+            TowerAliveSkillDamageRatio = 1f;
+            MeleePerLane = FreeMeleePerWave;
+            RangedPerLane = FreeRangedPerWave;
+        }
+
         /// <summary>다인전 규칙 = 개인전 규칙 + 플레이어 체력 배율</summary>
         public void ApplyPolygonRules()
         {

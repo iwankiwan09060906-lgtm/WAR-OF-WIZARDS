@@ -25,6 +25,12 @@ namespace SpellboundVR.Spells.Executor
             float depth = Mathf.Clamp(request.TargetDepth, 0f, _def.MaxDepth);
             var lane = arena.GetLane(casterTeam, worldColumn);
             var center = lane.Point(depth * lane.Length);
+            if (arena.IsFree)
+            {
+                // 자유 이동전: 열 · 깊이 대신 조준한 지점 그대로 (연출 방향은 시전자 → 지점)
+                center = SpellDamage.FreePoint(_world, request);
+                worldColumn = SpellDamage.FreeHeading(_world, casterTeam, center);
+            }
             float focus = _world.CastFocus;
 
             switch (_def.Behavior)

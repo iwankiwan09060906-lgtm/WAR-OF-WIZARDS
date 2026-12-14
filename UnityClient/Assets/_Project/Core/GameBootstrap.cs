@@ -136,6 +136,9 @@ namespace SpellboundVR.Core
         /// <summary>자리 표시 이름 (메타 UI 가 넣는다)</summary>
         public string LocalPlayerName { get; set; } = "";
 
+        /// <summary>백엔드가 이 경기에 켜 준 전용 게임 서버의 세션 — 있으면 sessionName 대신 쓴다 (클라이언트만)</summary>
+        public string MatchSession { get; set; }
+
         private void Awake()
         {
             ResolveData();
@@ -197,11 +200,16 @@ namespace SpellboundVR.Core
             if (mode == ArenaMode.Duel || mode == ArenaMode.Team2) return; // 2대2 는 1:1 규칙 그대로 (폭풍은 MatchSimulation 이 켠다)
             _matchRules = Instantiate(rules); // 에셋 원본을 바꾸지 않도록 사본 사용
             if (mode == ArenaMode.Polygon) _matchRules.ApplyPolygonRules();
+            else if (mode == ArenaMode.Free) _matchRules.ApplyFreeRules();
             else _matchRules.ApplyFfaRules();
         }
 
         /// <summary>경기 종류별 Fusion 세션 — 서버 하나가 한 종류만 연다 (RunServer.bat · RunServer1v1.bat · RunServerPolygon.bat)</summary>
-        private string SessionFor(ArenaMode mode) => mode == ArenaMode.Duel ? sessionName : mode == ArenaMode.Polygon ? sessionName + "-poly" : mode == ArenaMode.Team2 ? sessionName + "-team2" : sessionName + "-ffa";
+        private string SessionFor(ArenaMode mode)
+        {
+            string name = string.IsNullOrEmpty(MatchSession) ? sessionName : MatchSession;
+            return mode == ArenaMode.Duel ? name : mode == ArenaMode.Polygon ? name + "-poly" : mode == ArenaMode.Team2 ? name + "-team2" : mode == ArenaMode.Free ? name + "-free" : name + "-ffa";
+        }
 
         /// <summary>경기 중 메뉴를 여는 동안 룬 그리기 · 조준 · 이동 입력을 멈춘다 (경기 자체는 계속된다)</summary>
         public void SetBattleInputEnabled(bool enabled)
@@ -308,7 +316,8 @@ namespace SpellboundVR.Core
             {
                 case InputMode.HandTracking: return leftHandAnchor != null && rightHandAnchor != null;
                 case InputMode.Keyboard: return false;
-                default: return UnityEngine.XR.XRSettings.isDeviceActive && leftHandAnchor != null && rightHandAnchor != null;
+                // Android 빌드는 Quest 전용 — 설치 직후 첫 실행은 Awake 때 XR 이 아직 안 떠서 isDeviceActive 가 false 일 수 있다 (메뉴가 안 보이는 데스크톱 모드가 됨)
+                default: return (UnityEngine.XR.XRSettings.isDeviceActive || Application.platform == RuntimePlatform.Android) && leftHandAnchor != null && rightHandAnchor != null;
             }
         }
 
@@ -374,6 +383,7 @@ namespace SpellboundVR.Core
                 if (args[i] == "-ffa") serverArenaMode = ArenaMode.Ffa4;
                 if (args[i] == "-polygon") serverArenaMode = ArenaMode.Polygon;
                 if (args[i] == "-team2") serverArenaMode = ArenaMode.Team2;
+                if (args[i] == "-free") serverArenaMode = ArenaMode.Free;
             }
 #if UNITY_SERVER
             return BootMode.DedicatedServer;
@@ -426,8 +436,7 @@ namespace SpellboundVR.Core
             var vignette = gameObject.AddComponent<SnapVignette>();
             vignette.Initialize(head);
             platform.OnSnapped += vignette.Play;
-            var mover = gameObject.AddComponent<LocalMovePredictor>();
-            mover.Initialize(_session, input, platform);
+            if (_arenaMode != ArenaMode.Free) gameObject.AddComponent<LocalMovePredictor>().Initialize(_session, input, platform); // 자유 이동전은 FreeMoveController
 
             // 시전 흐름
             var markerGo = new GameObject("[AimMarker]");
@@ -439,6 +448,12 @@ namespace SpellboundVR.Core
             cast.recognizeAllRunes = _allowAllRunes && !networked; // PC 서버는 덱 밖 테스트 시전을 항상 거절하므로 네트워크 모드에선 덱 룬만 인식
             cast.Initialize(_session, input, _deckManager);
             _cast = cast;
+            if (_arenaMode == ArenaMode.Free)
+            {
+                var freeMove = gameObject.AddComponent<FreeMoveController>();
+                freeMove.Initialize(_session, input, platform, cast);
+                freeMove.OnTeleported += vignette.Play;
+            }
             gameObject.AddComponent<CastPreviewReporter>().Initialize(_session, input, cast, _deckManager, head);
 
             // 표시
@@ -448,6 +463,7 @@ namespace SpellboundVR.Core
             var presentation = new GameObject("[Presentation]");
             if (!arenaLayout.Geometry.IsDuel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog); // 구조물 · 팀 아트를 쓰기 전에 (4인 · 다인전)
             else presentation.AddComponent<DuelArenaView>().Initialize(_session);
+            ModeAtmosphere.Apply(_session.Arena, presentation.transform); // 모드별 하늘 · 안개 · 빛 · 입자
             presentation.AddComponent<VFXPlayer>().Initialize(_session, vfxCatalog);
             _arenaView = presentation.AddComponent<ArenaStateView>();
             _arenaView.Initialize(_session, vfxCatalog, head);
@@ -459,6 +475,7 @@ namespace SpellboundVR.Core
             if (!(input is HandTrackingInput))
             {
                 platform.viewPitch = desktopViewPitch;
+                if (_arenaMode != ArenaMode.Free) gameObject.AddComponent<DesktopLook>().Initialize(arenaLayout, platform); // 우클릭 드래그 = 시점 회전 (자유 이동전은 FreeMoveController)
                 desktopCamera = head.GetComponent<Camera>();
                 if (desktopCamera == null) desktopCamera = Camera.main;
             }
@@ -568,6 +585,7 @@ namespace SpellboundVR.Core
             var presentation = new GameObject("[Server View]");
             if (!arenaLayout.Geometry.IsDuel) presentation.AddComponent<FfaArenaView>().Initialize(_session, vfxCatalog);
             else presentation.AddComponent<DuelArenaView>().Initialize(_session);
+            ModeAtmosphere.Apply(_session.Arena, presentation.transform); // 모드별 하늘 · 안개 · 빛 · 입자
             presentation.AddComponent<VFXPlayer>().Initialize(_session, vfxCatalog);
             var serverArena = presentation.AddComponent<ArenaStateView>();
             serverArena.Initialize(_session, vfxCatalog, head);

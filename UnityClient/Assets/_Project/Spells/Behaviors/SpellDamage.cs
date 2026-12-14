@@ -83,6 +83,22 @@ namespace SpellboundVR.Spells.Behaviors
             return world.GetPlayerPosition(team) + world.Arena.SeatForward(team) * forward;
         }
 
+        // ── 자유 이동전 조준 (SpellCastRequest.TargetPoint) ─────────
+
+        /// <summary>조준 지점 — 전장 안으로 자른다 (NaN 은 검증기가 거절)</summary>
+        public static Vector2 FreePoint(ISpellWorld world, in SpellCastRequest request) => world.Arena.ClampToField(request.TargetPoint);
+
+        /// <summary>바라보는 방향 좌표계 — 시전자가 선 곳에서 조준 지점 쪽으로 length m</summary>
+        public static Arena.LaneFrame FreeFrame(ISpellWorld world, Team team, in SpellCastRequest request, float length) =>
+            world.Arena.Ray(team, world.GetPlayerPosition(team), FreePoint(world, request), length);
+
+        /// <summary>연출(PublishFx)의 worldColumn 자리에 담는 방향 (ArenaGeometry.EncodeHeading)</summary>
+        public static int FreeHeading(ISpellWorld world, Team team, Vector2 toward)
+        {
+            Vector2 d = toward - world.GetPlayerPosition(team);
+            return Arena.ArenaGeometry.EncodeHeading(d.sqrMagnitude > 1e-4f ? d : world.Arena.SeatForward(team));
+        }
+
         /// <summary>결정적 난수 (서버 틱 기반 재현, 할당 없음)</summary>
         public static float Hash01(uint seed)
         {

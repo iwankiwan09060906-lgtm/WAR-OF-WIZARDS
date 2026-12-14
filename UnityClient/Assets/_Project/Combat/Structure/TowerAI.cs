@@ -2,6 +2,7 @@
 //   · 플레이어를 공격하지 않음 (Rule 6), 적 유닛만
 //   · Target Priority: Brute → 먼저 진입한 유닛 → 근접 → 원거리
 //   · 공격: 초당 1회, 단일 — 1회 피해 = S07 Gatling 총 피해의 절반 (MatchRuleConfig.TowerDamage). 연속 타격 보너스는 기본 0
+//   · 자유 이동전: 우선순위 소환수 → 미니언 → 플레이어. 사거리 안에 같은 편 유닛이 있으면 플레이어는 맞지 않는다
 
 using SpellboundVR.Contracts;
 using SpellboundVR.Core;
@@ -39,7 +40,7 @@ namespace SpellboundVR.Combat
                 }
                 if (u.EnteredTowerRangeTime[self] < 0f) u.EnteredTowerRangeTime[self] = now;
 
-                int group = u.Kind == MinionKind.Brute ? 0 : 1;
+                int group = sim.Arena.IsFree ? (u.TargetKindSelf == TargetKind.Summon ? 0 : 1) : u.Kind == MinionKind.Brute ? 0 : 1;
                 int priority = u.Def.TowerTargetPriority;
                 float entered = u.EnteredTowerRangeTime[self];
                 bool better = group < bestGroup ||
@@ -51,6 +52,19 @@ namespace SpellboundVR.Combat
                     bestGroup = group;
                     bestEntered = entered;
                     bestPriority = priority;
+                }
+            }
+
+            if (bestId == 0 && sim.Arena.IsFree)
+            {
+                // 자유 이동전: 유닛이 없으면 사거리 안의 상대 플레이어
+                for (int t = 0; t < sim.Arena.TeamCount; t++)
+                {
+                    var enemy = (Team)t;
+                    if (TeamUtil.Allied(enemy, tower.Team) || !sim.IsPlayerAlive(enemy)) continue;
+                    if ((sim.GetPlayerPosition(enemy) - tower.Position).sqrMagnitude > rangeSq) continue;
+                    bestId = TeamUtil.PlayerId(enemy);
+                    break;
                 }
             }
 
@@ -77,7 +91,7 @@ namespace SpellboundVR.Combat
                 AttackerTeam = tower.Team,
                 AttackerKind = TargetKind.Tower,
                 AttackerId = tower.Id,
-                TargetKind = sim.FindUnit(bestId).TargetKindSelf,
+                TargetKind = TeamUtil.IsPlayerId(bestId) ? TargetKind.Player : sim.FindUnit(bestId).TargetKindSelf,
                 TargetId = bestId,
                 BaseDamage = dmg,
                 IsPlayerSkill = false,

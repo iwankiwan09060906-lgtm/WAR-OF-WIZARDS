@@ -57,6 +57,16 @@ namespace SpellboundVR.Combat
 
         public int GetPlayerWorldColumn(Team team) => Players[(int)team].WorldColumn;
 
+        /// <summary>자유 이동전 기본 공격: 그 타워 · 넥서스의 사거리 안에 서 있는가 (스킬은 거리와 상관없이 구조물에 들어간다)</summary>
+        public bool CanReachStructure(Team attacker, int structureId)
+        {
+            if (!Arena.IsFree) return true;
+            var s = GetStructureById(structureId);
+            if (s == null) return false;
+            float r = Arena.TowerReach;
+            return (GetPlayerPosition(attacker) - s.Position).sqrMagnitude <= r * r;
+        }
+
         public float GetAccuracy(Team attackerTeam) => Players[(int)attackerTeam].Accuracy;
 
         public float GetAttackMultiplier(Team attacker, Team target) => TeamAttackMultiplier.Compute(attacker, target, Defense, _scaling.Stage, Rules);
@@ -174,6 +184,7 @@ namespace SpellboundVR.Combat
 
         public int GetAimColumn(Team caster, int lane)
         {
+            if (Arena.IsFree) return 1; // 자유 이동전: 칸이 없다 — 피하기는 스킬이 위치로 판정한다
             Team target = Arena.LaneTarget(caster, lane);
             // 다인전 쌍 레인(변 · 대각선): 시전 순간 상대가 선 칸을 노린다 — 그 뒤에 칸을 옮기면 피한다
             if (Arena.IsPolygon && lane < ArenaGeometry.PolygonDuelLaneBase) return Players[(int)target].WorldColumn;
@@ -224,6 +235,17 @@ namespace SpellboundVR.Combat
                 float r = radius + u.Def.BodyRadius;
                 if ((u.Position - center).sqrMagnitude <= r * r) results.Add(u.Id);
             }
+            if (Arena.IsFree)
+            {
+                // 자유 이동전: 상대 타워 · 넥서스도 범위 스킬에 맞는다 (넥서스 잠금 · 사거리는 리졸버가 본다)
+                for (int i = 0; i < Structures.Length; i++)
+                {
+                    var s = Structures[i];
+                    if (!s.Alive || TeamUtil.Allied(s.Team, casterTeam)) continue;
+                    float r = radius + s.Radius;
+                    if ((s.Position - center).sqrMagnitude <= r * r) results.Add(s.Id);
+                }
+            }
             return results.Count;
         }
 
@@ -240,6 +262,17 @@ namespace SpellboundVR.Combat
                 float along = lane.Along(u.Position);
                 if (along < alongMin - r || along > alongMax + r) continue;
                 results.Add(u.Id);
+            }
+            if (Arena.IsFree)
+            {
+                for (int i = 0; i < Structures.Length; i++)
+                {
+                    var s = Structures[i];
+                    if (!s.Alive || TeamUtil.Allied(s.Team, casterTeam)) continue;
+                    float along = lane.Along(s.Position);
+                    if (Mathf.Abs(lane.Lateral(s.Position)) > lateralHalf + s.Radius || along < alongMin - s.Radius || along > alongMax + s.Radius) continue;
+                    results.Add(s.Id);
+                }
             }
             return results.Count;
         }
@@ -260,6 +293,15 @@ namespace SpellboundVR.Combat
 
         public bool TryGetUnitInfo(int unitId, out Vector2 position, out TargetKind kind, out float hp)
         {
+            if (Arena.IsFree && TeamUtil.IsStructureId(unitId))
+            {
+                // 자유 이동전: 수집 함수가 넣은 상대 타워 · 넥서스
+                var s = GetStructureById(unitId);
+                position = s != null ? s.Position : Vector2.zero;
+                kind = s != null ? s.Kind : TargetKind.Tower;
+                hp = s != null ? s.Hp : 0f;
+                return s != null && s.Alive;
+            }
             var u = FindUnit(unitId);
             if (u == null)
             {
@@ -326,6 +368,21 @@ namespace SpellboundVR.Combat
         {
             var u = FindUnit(unitId);
             if (u != null) u.StunnedUntil = Mathf.Max(u.StunnedUntil, _matchTime + duration);
+        }
+
+        public void FreezePlayer(Team team, float duration)
+        {
+            if (!Arena.IsFree) return;
+            var p = Players[(int)team];
+            p.FrozenUntil = Mathf.Max(p.FrozenUntil, _matchTime + duration);
+            p.PosSerial++; // 클라이언트가 예측해 먼저 걸어간 만큼을 서버가 얼린 자리로 되돌린다
+        }
+
+        public void PushPlayer(Team team, Vector2 delta)
+        {
+            if (!Arena.IsFree || !IsPlayerAlive(team)) return;
+            Arena.SetFreePosition(team, Arena.ClampFreeMove(team, GetPlayerPosition(team) + delta, Defense.TowerAlive(TeamUtil.Opponent(team))));
+            Players[(int)team].PosSerial++;
         }
 
         public void PushUnit(int unitId, Vector2 delta, float stunDuration)
@@ -422,7 +479,8 @@ namespace SpellboundVR.Combat
                     break;
                 }
             }
-            var request = new SpellCastRequest { SpellId = spellId, SlotIndex = TestCastSlot, TargetColumn = column, TargetDepth = def.MaxDepth };
+            var request = new SpellCastRequest { SpellId = spellId, SlotIndex = TestCastSlot, TargetColumn = column, TargetDepth = def.MaxDepth,
+                                                 TargetPoint = GetPlayerPosition(target) }; // 자유 이동전: 그 상대가 선 곳으로
             float saved = _castFocus; // 다른 스킬이 실행되는 도중에 반사될 수 있다
             _castFocus = 1f;
             try

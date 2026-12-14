@@ -23,6 +23,8 @@ namespace SpellboundVR.Input
         public float Depth;
         /// <summary>표시용 지면 지점 (열 중심으로 스냅됨)</summary>
         public Vector3 MarkerPosition;
+        /// <summary>자유 이동전 조준 지점 (아레나 공간 — SpellCastRequest.TargetPoint)</summary>
+        public Vector2 Point;
     }
 
     public static class ColumnDepthResolver
@@ -51,6 +53,20 @@ namespace SpellboundVR.Input
             }
 
             bool placement = targeting == SpellTargeting.Summon || targeting == SpellTargeting.Structure;
+            if (arena.IsFree)
+            {
+                // 자유 이동전: 열 · 깊이 대신 가리킨 지점 그대로 (사거리 = 서 있는 곳에서 maxDepth × 전장 길이)
+                Vector2 me = arena.PlayerPosition(team, 1);
+                Vector2 to = arena.ToArena(groundPoint) - me;
+                Vector2 p = arena.ClampToField(me + Vector2.ClampMagnitude(to, Mathf.Max(2f, maxRange)));
+                result.Valid = true;
+                result.WorldColumn = 1;
+                result.LocalColumn = Column.Center;
+                result.Point = p;
+                result.Depth = targeting == SpellTargeting.Area ? 0.5f : 0f;
+                result.MarkerPosition = arena.ToWorld(p, 0.05f);
+                return result;
+            }
             arena.ResolveAim(team, arena.ToArena(groundPoint), out int lane, out Column local, out float depth, placement);
             var frame = arena.GetLane(team, lane);
 

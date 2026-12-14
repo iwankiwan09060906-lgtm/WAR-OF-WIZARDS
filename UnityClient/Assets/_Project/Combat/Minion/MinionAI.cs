@@ -90,7 +90,9 @@ namespace SpellboundVR.Combat
                 // 전진: 상대 진영 방향 + 레인 중심 복귀
                 var lane = sim.Arena.GetLane(u.Team, u.Lane);
                 float along = lane.Along(u.Position) + def.MoveSpeed * moveMul * dt;
-                float lateral = Mathf.MoveTowards(lane.Lateral(u.Position), 0f, def.MoveSpeed * 0.5f * dt);
+                // 자유 이동전: 한 레인에 6기 — 레인 중심으로 모으면 둘씩 겹쳐 보이므로 좌 · 중 · 우 세 줄로 걷는다
+                float slot = sim.Arena.IsFree ? (u.Id % 3 - 1) * 0.9f : 0f;
+                float lateral = Mathf.MoveTowards(lane.Lateral(u.Position), slot, def.MoveSpeed * 0.5f * dt);
                 u.Position = lane.Point(Mathf.Min(along, lane.Length), lateral);
                 u.State = UnitVisualState.Moving;
                 u.AttackTimer = Mathf.Min(u.AttackTimer, def.AttackInterval * 0.5f);

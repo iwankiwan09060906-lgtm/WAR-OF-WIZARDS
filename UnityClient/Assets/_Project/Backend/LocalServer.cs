@@ -19,7 +19,7 @@ namespace SpellboundVR.Backend
             string bat = LocalTools.FindFile(Starter);
             if (bat == null) return false;
             s_tried = true;
-            LocalTools.RunMinimized("War of Wizards - 서버", bat);
+            LocalTools.RunMinimized("SpellBound - 서버", bat);
             return true;
         }
     }

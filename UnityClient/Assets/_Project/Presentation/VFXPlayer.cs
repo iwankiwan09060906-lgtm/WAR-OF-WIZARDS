@@ -199,6 +199,9 @@ namespace SpellboundVR.Presentation
         {
             var arena = _session.Arena;
             Vector2 uv = arena.ToArena(position);
+            // 자유 이동전: 서버가 레인 자리에 방향(EncodeHeading)을 담아 보낸다 — 0 ~ 2 는 예전 열과 겹치므로 1:1 규칙대로
+            if (arena.IsFree && lane > 2)
+                return Quaternion.LookRotation(arena.ToWorldDirection(SpellboundVR.Arena.ArenaGeometry.DecodeHeading(lane)), Vector3.up);
             if (arena.IsDuel)
             {
                 Vector3 facing = arena.Forward * (uv.y <= arena.FieldLength * 0.5f ? 1f : -1f);
@@ -237,6 +240,7 @@ namespace SpellboundVR.Presentation
         internal static float PartScale(int spellId, VfxPart part)
         {
             if (part == VfxPart.Telegraph) return 1f;
+            if (spellId == SpellIds.S09_TowerBuff) return 1.1f; // 타워 버프 시전 연출은 조금 작게
             return BasePartScale(spellId, part) * AllSkillFx;
         }
 
@@ -259,6 +263,16 @@ namespace SpellboundVR.Presentation
 
         private void HandleSpellFx(int spellId, VfxPart part, Vector3 position, int lane)
         {
+            if (SpellIds.IsBasicAttack(spellId))
+            {
+                if (part == VfxPart.Impact)
+                {
+                    var c = BattleSpellArt.BasicAttackColor(spellId);
+                    EmitSpellSparks(position, c, 16, 1.2f);
+                    PlayFallback(null, VfxPart.Impact, position, new Color(c.r, c.g, c.b, 0.7f), 0.55f); // 퍼지며 사라지는 빛 구
+                }
+                return;
+            }
             var def = _session.Catalog.Get(spellId);
             if (def != null && spellId == SpellIds.S04_ArrowRain)
             {
@@ -303,13 +317,16 @@ namespace SpellboundVR.Presentation
                                         scale.y, scale.z * arena.GetLane(Team.Home, lane).Length);
                 // 띠 장판은 3열 폭으로 제작 → 개인전은 레인 폭으로 줄인다
                 if ((def.Behavior == SpellBehaviorType.PoisonField || def.Behavior == SpellBehaviorType.RageField) && (part == VfxPart.Field || part == VfxPart.Impact))
-                    scale.x *= arena.BandHalfWidth / (arena.ColumnSpacing * 1.5f);
+                    scale.x *= (arena.IsFree && def.Behavior == SpellBehaviorType.PoisonField ? arena.FreePoisonRadius : arena.BandHalfWidth) / (arena.ColumnSpacing * 1.5f);
                 // 독 장판: 독병 크기는 그대로, 장판은 판정 범위만큼 길고 높게 (프리팹은 반폭 2.5m 기준)
                 if (def.Behavior == SpellBehaviorType.PoisonField && (part == VfxPart.Field || part == VfxPart.Impact))
                 {
-                    scale.z *= Mathf.Max(1f, def.FieldHalfDepth / 2.5f);
+                    scale.z *= Mathf.Max(1f, (arena.IsFree ? arena.FreePoisonRadius : def.FieldHalfDepth) / 2.5f);
                     scale.y *= 2f;
                 }
+                // 자유 이동전 분노: 원(반경 = 전장 반폭)을 덮도록 세로도 늘린다
+                if (arena.IsFree && def.Behavior == SpellBehaviorType.RageField && (part == VfxPart.Field || part == VfxPart.Impact))
+                    scale.z *= arena.FreeFieldRadius / Mathf.Max(0.5f, RageRoutine.HalfDepth(def, arena));
                 float emphasis = PartScale(spellId, part);
                 bool laneSized = (spellId == SpellIds.H02_Laser && (part == VfxPart.Field || part == VfxPart.Telegraph)) ||
                                  ((def.Behavior == SpellBehaviorType.PoisonField || def.Behavior == SpellBehaviorType.RageField) &&

@@ -161,6 +161,8 @@ namespace SpellboundVR.Network
                 if (full || Mathf.Abs(p.AttackMultiplier - pp.AttackMultiplier) > 0.001f) OnAttackMultiplierChanged?.Invoke(team, p.AttackMultiplier);
                 if (full || p.Hp != pp.Hp || p.MaxHp != pp.MaxHp) OnHpChanged?.Invoke(team, p.Hp, p.MaxHp);
                 if (full || p.WorldColumn != pp.WorldColumn) OnPositionChanged?.Invoke(team, ToLocalColumn(p.WorldColumn));
+                if (_arena.IsFree && p.Present != 0)
+                    _arena.SetFreePosition(team, new Vector2(p.PosU, p.PosV) * PlayerSnap.PosScale);
 
                 bool shieldOn = p.Shield > 0;
                 bool prevShieldOn = pp.Shield > 0;

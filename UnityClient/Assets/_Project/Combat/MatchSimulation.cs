@@ -118,7 +118,8 @@ namespace SpellboundVR.Combat
             for (int i = 0; i < Units.Length; i++) Units[i] = new UnitState();
 
             Defense = new DefenseLayerState(Structures);
-            _targetRules = new TargetRuleValidator(Defense);
+            _targetRules = new TargetRuleValidator(Defense) { FreeMode = arena.IsFree };
+            arena.TowerReach = rules.TowerRange + rules.StructureRadius;
             Resolver = new ServerDamageResolver(this, _targetRules, Defense, _status, _accuracy, rules);
             _status.Bind(this);
             _executors = new SpellExecutorRegistry(catalog, this);
@@ -229,7 +230,7 @@ namespace SpellboundVR.Combat
             int[] deck = RandomDeckBuilder.Build(Catalog, _executors, Rules, BotConfig, _rng);
             System.Array.Copy(deck, _decks[t], DeckData.SlotCount);
             _bots[t] = new BotPlayer(team, _decks[t], Catalog, BotConfig, _rng.NextUInt(),
-                                     _botManualKeys, _botRequireAlt, _botBrainOverrides[t]);
+                                     _botManualKeys, _botRequireAlt, BrainFor(team));
             _bots[t].SetManualMode(wasManual);
             RefreshRing();
             Debug.Log($"[MatchSimulation] 봇 입장: {team}, 덱 {new DeckData(_decks[t])}");
@@ -316,8 +317,16 @@ namespace SpellboundVR.Combat
             var p = Players[t];
             p.IsBot = true;
             p.Connected = true;
-            _bots[t] = new BotPlayer(team, _decks[t], Catalog, BotConfig, _rng.NextUInt(), _botManualKeys, _botRequireAlt, _botBrainOverrides[t]);
+            _bots[t] = new BotPlayer(team, _decks[t], Catalog, BotConfig, _rng.NextUInt(), _botManualKeys, _botRequireAlt, BrainFor(team));
             Debug.Log($"[MatchSimulation] {team} 사람이 나가서 봇이 자리를 잇습니다");
+        }
+
+        /// <summary>지정한 두뇌, 없으면 자유 이동전은 이동 · 지점 조준 두뇌 (AI 서버 없이), 그 밖에는 BotPlayer 기본 두뇌</summary>
+        private IBotBrain BrainFor(Team team)
+        {
+            int t = (int)team;
+            if (_botBrainOverrides[t] != null) return _botBrainOverrides[t];
+            return Arena.IsFree ? new FreeModeBrain(team, _decks[t], Catalog, BotConfig, _rng.NextUInt()) : null;
         }
 
         public void RemovePlayer(Team team)
@@ -462,6 +471,16 @@ namespace SpellboundVR.Combat
             _regen.Tick(this, dt);
             CleanupDeadUnits();
 
+            if (Arena.IsFree)
+            {
+                TickRespawns();
+                TickBasicAttacks(dt);
+                var free = EvaluateFree();
+                if (free.Decided) EndMatch(free);
+                else if (PracticeTimeLimit > 0f && _matchTime >= PracticeTimeLimit)
+                    EndMatch(new MatchOutcome { Decided = true, Winner = MatchWinner.Draw, Reason = MatchEndReason.Draw });
+                return;
+            }
             if (!Arena.IsDuel)
             {
                 TickStorm(dt);
@@ -581,6 +600,22 @@ namespace SpellboundVR.Combat
         private void ProcessMove(Team team, in MoveRequest request)
         {
             var p = Players[(int)team];
+            if (Arena.IsFree)
+            {
+                // 자유 이동전: 순간 이동 · WASD — 목표 지점을 이동 한계(상대 타워 앞, 타워가 무너지면 넥서스 앞) 안으로 자른다
+                Vector2 target = request.Target;
+                float sum = target.x + target.y; // NaN · ±무한대 모두 걸러진다
+                if (!p.Alive || request.Direction != 0 || float.IsNaN(sum) || float.IsInfinity(sum))
+                {
+                    _sink.OnMoveRejected(team, p.WorldColumn);
+                    return;
+                }
+                if (p.FrozenUntil > _matchTime) return; // H01 빙결: 풀릴 때까지 제자리 (클라이언트는 스냅숏 Frozen 을 보고 서버 위치를 따른다)
+                Arena.SetFreePosition(team, Arena.ClampFreeMove(team, target, Defense.TowerAlive(TeamUtil.Opponent(team))));
+                p.LastMoveTime = _matchTime;
+                p.LastActivityTime = _matchTime;
+                return;
+            }
             int worldDir = TeamUtil.ToWorldDirection(team, request.Direction);
             if (ServerMoveValidator.Validate(p, worldDir, _matchTime, Rules, out int newColumn))
             {
@@ -750,6 +785,86 @@ namespace SpellboundVR.Combat
                     break;
                 }
             }
+        }
+
+        // ── 자유 이동전 ───────────────────────────────────────
+
+        /// <summary>쓰러진 플레이어는 출발점으로 돌아가 기다렸다가 (강화 단계마다 더 오래) 체력을 다 채워 부활한다</summary>
+        private void TickRespawns()
+        {
+            for (int t = 0; t < Arena.TeamCount; t++)
+            {
+                var p = Players[t];
+                if (!p.Present || p.Alive) continue;
+                var team = (Team)t;
+                if (p.RespawnAt < 0f)
+                {
+                    p.RespawnAt = _matchTime + Rules.FreeRespawnSeconds + Rules.FreeRespawnPerStage * _scaling.Stage;
+                    _status.ClearTarget(p.Id);
+                    p.ClearPreview();
+                    p.BlindUntil = -1f;
+                    p.FrozenUntil = -1f;
+                    p.PosSerial++;
+                    Arena.SetFreePosition(team, Arena.FreeSpawn(team));
+                    Debug.Log($"[MatchSimulation] {team} 쓰러짐 → {p.RespawnAt - _matchTime:0}초 뒤 부활 t={_matchTime:0.0}");
+                    continue;
+                }
+                if (_matchTime < p.RespawnAt) continue;
+                p.RespawnAt = -1f;
+                p.Hp = p.MaxHp;
+                p.Mana = PlayerState.MaxMana; // 부활하면 마나도 가득
+                p.DeathPending = false;
+                p.LastActivityTime = _matchTime; // 기다린 시간은 AFK 로 치지 않는다
+                p.PosSerial++;
+                Arena.SetFreePosition(team, Arena.FreeSpawn(team));
+            }
+        }
+
+        /// <summary>자유 이동전 기본 공격 — 상대 타워(무너졌으면 넥서스)를 칠 수 있는 거리에 서 있으면 저절로 쏜다 (총난사 탄 모양)</summary>
+        private void TickBasicAttacks(float dt)
+        {
+            for (int t = 0; t < Arena.TeamCount; t++)
+            {
+                var p = Players[t];
+                var team = (Team)t;
+                p.BasicAttackTimer = Mathf.Max(0f, p.BasicAttackTimer - dt);
+                if (!p.Present || !p.Alive || p.BasicAttackTimer > 0f) continue;
+                var enemy = TeamUtil.Opponent(team);
+                var target = Defense.TowerAlive(enemy) ? Defense.Tower(enemy) : Defense.Nexus(enemy);
+                if (target == null || !target.Alive || !CanReachStructure(team, target.Id)) continue;
+                p.BasicAttackTimer = Rules.FreeBasicAttackInterval;
+                LaunchProjectile(new ProjectileLaunch
+                {
+                    SpellId = SpellIds.BasicFire + ((int)_matchTime + t) % 3, // 불 · 얼음 · 숲 번갈아
+                    CasterTeam = team,
+                    WorldColumn = ArenaGeometry.EncodeHeading(target.Position - GetPlayerPosition(team)),
+                    From = GetPlayerPosition(team) + Arena.SeatForward(team) * 0.6f,
+                    Height = 1.5f,
+                    Speed = 30f,
+                    Damage = Rules.FreeBasicAttackDamage,
+                    TargetUnitId = target.Id,
+                    IsPlayerSkill = true,
+                    FocusBonus = 1f,
+                });
+            }
+        }
+
+        /// <summary>자유 이동전 승패: 연결 끊김 → 넥서스 파괴 (같은 틱이면 무승부) → AFK. 플레이어가 쓰러지는 것은 부활로 처리</summary>
+        private MatchOutcome EvaluateFree()
+        {
+            var home = Players[(int)Team.Home];
+            var away = Players[(int)Team.Away];
+            if ((home.IsHuman && !home.Connected) || (away.IsHuman && !away.Connected))
+                return MatchResultResolver.Evaluate(home, away, _matchTime, Rules); // 연결 끊김을 먼저 본다
+            bool homeFell = !Defense.NexusAlive(Team.Home), awayFell = !Defense.NexusAlive(Team.Away);
+            if (homeFell || awayFell)
+            {
+                if (homeFell && awayFell) return new MatchOutcome { Decided = true, Winner = MatchWinner.Draw, Reason = MatchEndReason.Draw };
+                return new MatchOutcome { Decided = true, Winner = homeFell ? MatchWinner.Away : MatchWinner.Home, Reason = MatchEndReason.NexusDestroyed };
+            }
+            bool homeAfk = AfkMonitor.IsForfeit(home, _matchTime, Rules), awayAfk = AfkMonitor.IsForfeit(away, _matchTime, Rules);
+            if (!homeAfk && !awayAfk) return default;
+            return new MatchOutcome { Decided = true, Reason = MatchEndReason.Afk, Winner = homeAfk && awayAfk ? MatchWinner.Draw : homeAfk ? MatchWinner.Away : MatchWinner.Home };
         }
 
         // ── 2대2 팀전 ─────────────────────────────────────────
@@ -990,6 +1105,7 @@ namespace SpellboundVR.Combat
             for (int i = 0; i < Units.Length; i++) Units[i].Deactivate();
             float maxHp = Arena.IsTeam2 ? Rules.PlayerMaxHp * 2f : Rules.PlayerMaxHp; // 2대2: 짝 두 명의 HP 를 합친 한 덩어리
             for (int t = 0; t < Players.Length; t++) Players[t].ResetForMatch(maxHp, Rules.BaseAccuracy);
+            Arena.ResetFreePositions();
             RefreshRing();
             ResetStructures();
         }
@@ -1054,7 +1170,7 @@ namespace SpellboundVR.Combat
             if (TeamUtil.IsPlayerId(targetId))
             {
                 Team t = TeamUtil.TeamOfPlayerId(targetId);
-                return t != attacker.Team && Players[(int)t].Alive && Defense.IsBreached(t);
+                return t != attacker.Team && Players[(int)t].Alive && (Arena.IsFree || Defense.IsBreached(t)); // 자유 이동전: 전장에 선 플레이어도 친다
             }
             if (TeamUtil.IsStructureId(targetId))
             {
@@ -1075,7 +1191,7 @@ namespace SpellboundVR.Combat
             {
                 Team t = TeamUtil.TeamOfPlayerId(targetId);
                 if (!Players[(int)t].Alive) return false;
-                position = BreachPointTargeting.GetBreachPoint(this, attacker, t);
+                position = Arena.IsFree ? GetPlayerPosition(t) : BreachPointTargeting.GetBreachPoint(this, attacker, t);
                 radius = BreachPointTargeting.BreachPointRadius;
                 return true;
             }

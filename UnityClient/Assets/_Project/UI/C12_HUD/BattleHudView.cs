@@ -311,6 +311,7 @@ namespace SpellboundVR.UI
                 _posLabels[i] = Label(cell.rectTransform, "L", Vector2.zero, new Vector2(44f, 32f), 18, TextAnchor.MiddleCenter, Dim, true);
                 _posLabels[i].font = UiTheme.Display;
                 _posLabels[i].text = names[i];
+                if (_session.Arena.IsFree) cell.gameObject.SetActive(false); // 자유 이동전에는 열이 없다
             }
             PaintPosition(-1);
         }
@@ -712,6 +713,7 @@ namespace SpellboundVR.UI
             switch (reason)
             {
                 case MatchEndReason.PlayerDeath: return "마법사 쓰러짐";
+                case MatchEndReason.NexusDestroyed: return "넥서스 파괴";
                 case MatchEndReason.Afk: return "장시간 무활동";
                 case MatchEndReason.Disconnect: return "연결 끊김";
                 case MatchEndReason.Draw: return "무승부";
@@ -780,6 +782,9 @@ namespace SpellboundVR.UI
             _mana.text = $"마나 {whole}/{PlayerState.MaxMana}";
         }
 
+        private int _lastRespawnSecond;
+        private bool _frozen;
+
         private void Update()
         {
             if (_session == null) return;
@@ -787,6 +792,18 @@ namespace SpellboundVR.UI
             UpdateHand(_session.Events.Latest);
             if (_ffa != null) _ffa.Tick(_session.Events.Latest, Viewed);
             if (_poly != null) _poly.Tick(_session.Events.Latest, Viewed);
+
+            // 자유 이동전: 쓰러지면 부활까지 남은 초
+            var latest = _session.Events.Latest;
+            int respawn = latest != null && _session.Arena.IsFree ? latest.Players[(int)Local].RespawnIn : 0;
+            if (respawn != _lastRespawnSecond)
+            {
+                _lastRespawnSecond = respawn;
+                if (respawn > 0) ShowCenter("부활까지 " + respawn + "초", 1.1f);
+            }
+            bool frozen = latest != null && _session.Arena.IsFree && (latest.Players[(int)Local].Flags & PlayerFlags.Frozen) != 0;
+            if (frozen && !_frozen) ShowMessage("빙결! 잠시 움직일 수 없습니다", UiTheme.CyanLight);
+            _frozen = frozen;
 
             int shieldSecond = _shieldEnd > now ? Mathf.CeilToInt(_shieldEnd - now) : -1;
             if (shieldSecond != _lastShieldSecond)

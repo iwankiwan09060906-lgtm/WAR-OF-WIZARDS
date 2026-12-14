@@ -1,8 +1,9 @@
 // 메타 UI(C01~C13) 뿌리 — 캔버스 · 머리글 · 화면 이동 · 알림(토스트) · 확인 창 · VR 화면 키보드.
 //   · 데스크톱(키보드 · 마우스 모드): 화면 전체를 덮는 오버레이 캔버스, 마우스로 조작 (StandaloneInputModule)
 //   · VR(핸드트래킹): 눈앞 2.2m에 뜨는 월드 캔버스, 오른손 레이 + 핀치로 조작 (VrRayInputModule). 화면을 바꿀 때마다 정면으로 다시 세운다.
-//   · 머리글: 왼쪽 "DRAW YOUR SPELL" 글자 로고(누르면 로비) · 화면 이름, 오른쪽 화면별 버튼 + "로비" (웹 headerHTML 과 같은 구성)
+//   · 머리글: 왼쪽 "SPELLBOUND" 글자 로고(누르면 로비) · 화면 이름, 오른쪽 화면별 버튼 + "로비" (웹 headerHTML 과 같은 구성)
 //   · 전투 중에는 캔버스와 VR 레이를 꺼서 핀치가 룬 그리기로만 쓰이게 한다 (SetVisible).
+//   · VR 메뉴 뒤는 검정: 메뉴가 떠 있는 동안 전장 등 씬을 숨긴다 (손 · 메뉴는 그대로, 전투 중 메뉴(Overlay)는 전장을 보여 준다).
 
 using System;
 using System.Collections.Generic;
@@ -48,6 +49,11 @@ namespace SpellboundVR.UI
         private float _presenceTimer;
         private float _settleUntil;
         private float _offAxisTime;
+        private readonly List<Renderer> _hiddenWorld = new List<Renderer>();
+        private Camera _blackCamera;
+        private CameraClearFlags _savedClear;
+        private Color _savedBackground;
+        private float _nextBlackScan;
 
         [Tooltip("VR: 판이 시선에서 이 각도 이상 벗어난 채로 followDelay 초가 지나면 정면으로 다시 세운다")]
         public float followAngle = 55f;
@@ -144,13 +150,13 @@ namespace SpellboundVR.UI
             _header.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
             var line = UiKit.Panel(_header, UiTheme.Alpha(UiTheme.Purple, 0.3f), null, "Line");
             UiKit.Anchor((RectTransform)line.transform, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 2f));
-            // 프로토타입 머리글: 위에 작은 "DRAW YOUR SPELL"(누르면 로비), 아래에 큰 화면 이름
+            // 프로토타입 머리글: 위에 작은 "SPELLBOUND"(누르면 로비), 아래에 큰 화면 이름
             var left = UiKit.VBox(_header, 0, 0, TextAnchor.MiddleLeft, "Left");
             UiKit.Anchor(left, Vector2.zero, new Vector2(0.6f, 1f), new Vector2(48f, 4f), new Vector2(0f, -4f));
             left.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
             var word = UiKit.Button(left, "", BtnStyle.Text, () => { if (MetaState.LoggedIn) Go(MetaScreenId.Lobby); }, 360, 28);
             UiKit.Clear(word.transform);
-            var wl = UiKit.Kicker(word.transform, "Draw Your Spell", UiTheme.Alpha(UiTheme.PurpleLight, 0.8f), TextAnchor.MiddleLeft, 15);
+            var wl = UiKit.Kicker(word.transform, "SpellBound", UiTheme.Alpha(UiTheme.PurpleLight, 0.8f), TextAnchor.MiddleLeft, 15);
             UiKit.Stretch(wl.rectTransform);
             _title = UiKit.Label(left, "", UiTheme.FontHeadline - 4, UiTheme.Text, true);
             _title.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -287,6 +293,7 @@ namespace SpellboundVR.UI
                 _backdrop.gameObject.SetActive(!next.Overlay);
                 _backdrop.SetMood(next.Mood, next.CircleAlpha);
             }
+            SetWorldHidden(!next.Overlay); // 카운트다운(서버 접속 · 3 · 2 · 1)도 메뉴 안에서 — 경기가 시작되는 순간 전장이 나타난다
             next.Open(_body);
             OnNavigated?.Invoke(id);
             PlayScreenMusic(id);
@@ -316,6 +323,42 @@ namespace SpellboundVR.UI
             }
         }
 
+        /// <summary>VR: 메뉴 뒤 씬(전장 · 하늘)을 숨기고 검정으로. 카메라 리그(손) · 메뉴 캔버스의 렌더러는 그대로 둔다</summary>
+        private void SetWorldHidden(bool hide)
+        {
+            if (!_vr || hide == (_blackCamera != null)) return;
+            if (hide)
+            {
+                _blackCamera = _head != null ? _head.GetComponent<Camera>() : null;
+                if (_blackCamera == null) _blackCamera = Camera.main;
+                if (_blackCamera == null) return;
+                _savedClear = _blackCamera.clearFlags;
+                _savedBackground = _blackCamera.backgroundColor;
+                _blackCamera.clearFlags = CameraClearFlags.SolidColor;
+                _blackCamera.backgroundColor = Color.black;
+                HideWorldRenderers();
+                return;
+            }
+            foreach (var r in _hiddenWorld) if (r != null) r.enabled = true;
+            _hiddenWorld.Clear();
+            _blackCamera.clearFlags = _savedClear;
+            _blackCamera.backgroundColor = _savedBackground;
+            _blackCamera = null;
+        }
+
+        /// <summary>켜져 있는 씬 렌더러를 끈다 (카메라 리그 · 메뉴 캔버스 밖만). 카운트다운 중 새로 생긴 전투 오브젝트도 Update 가 다시 부른다</summary>
+        private void HideWorldRenderers()
+        {
+            var rigComponent = _blackCamera.GetComponentInParent<OVRCameraRig>();
+            Transform rig = rigComponent != null ? rigComponent.transform : _blackCamera.transform.root;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r.transform.IsChildOf(rig) || r.transform.IsChildOf(_canvas.transform)) continue;
+                r.enabled = false;
+                _hiddenWorld.Add(r);
+            }
+        }
+
         public T Screen<T>(MetaScreenId id) where T : MetaScreen => _screens.TryGetValue(id, out var s) ? s as T : null;
 
         public void ClearHeaderRight()
@@ -331,6 +374,7 @@ namespace SpellboundVR.UI
             if (_vrModule != null) _vrModule.enabled = visible;
             if (!visible && _keyboard.IsOpen) _keyboard.Close();
             if (!visible && _dot != null) _dot.gameObject.SetActive(false); // 경기 중에는 포인터를 완전히 숨긴다
+            if (!visible) SetWorldHidden(false);
             if (visible)
             {
                 Recenter();
@@ -381,6 +425,11 @@ namespace SpellboundVR.UI
             float dt = Time.unscaledDeltaTime;
             if (Visible) _current?.Tick(dt);
             UpdateVrPlacement(dt);
+            if (_blackCamera != null && Time.unscaledTime >= _nextBlackScan)
+            {
+                _nextBlackScan = Time.unscaledTime + 0.25f;
+                HideWorldRenderers();
+            }
 
             for (int i = _toastItems.Count - 1; i >= 0; i--)
             {

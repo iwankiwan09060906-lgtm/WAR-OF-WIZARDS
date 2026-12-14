@@ -66,13 +66,14 @@ namespace SpellboundVR.UI
         {
             var col = UiKit.Stretch(UiKit.VBox(body, 22, 0, TextAnchor.MiddleCenter, "Queue"));
             col.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
-            _title = UiKit.Label(col, _players >= MatchContext.PolygonPlayers ? "다인전 마법사들을 모으고 있습니다" : _players == MatchContext.Team2Players ? "2대2 팀전 마법사들을 모으고 있습니다" : _players > 2 ? "4인 개인전 상대를 찾고 있습니다" : "상대를 찾고 있습니다", UiTheme.FontHeadline + 6, UiTheme.Text, true, TextAnchor.MiddleCenter);
+            bool group = _players > 2 && _players != MatchContext.FreePlayers; // 자유 이동전은 1:1
+            _title = UiKit.Label(col, _players == MatchContext.PolygonPlayers ? "다인전 마법사들을 모으고 있습니다" : _players == MatchContext.FreePlayers ? "자유 이동전 상대를 찾고 있습니다" : _players == MatchContext.Team2Players ? "2대2 팀전 마법사들을 모으고 있습니다" : _players > 2 ? "4인 개인전 상대를 찾고 있습니다" : "상대를 찾고 있습니다", UiTheme.FontHeadline + 6, UiTheme.Text, true, TextAnchor.MiddleCenter);
             _title.horizontalOverflow = HorizontalWrapMode.Overflow;
             var duel = UiKit.HBox(col, 30, 0, TextAnchor.MiddleCenter, "Duel");
             UiKit.Wizard(duel, false, 280);
             UiKit.Label(duel, "VS", 46, UiTheme.Text3, true, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
-            _foe = UiKit.Wizard(duel, true, _players > 2 ? 180 : 280, true);
-            if (_players > 2)
+            _foe = UiKit.Wizard(duel, true, group ? 180 : 280, true);
+            if (group)
             {
                 UiKit.Wizard(duel, true, 180, true);
                 UiKit.Wizard(duel, true, 180, true);
@@ -106,6 +107,7 @@ namespace SpellboundVR.UI
                     OpponentBot = f.bot,
                     MatchId = f.matchId,
                     RoomCode = f.roomCode,
+                    Session = f.session,
                     Players = f.maxPlayers > 0 ? f.maxPlayers : _players,
                     OpponentNames = NamesOf(f),
                 });

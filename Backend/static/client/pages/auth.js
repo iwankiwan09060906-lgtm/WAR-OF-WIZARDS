@@ -4,9 +4,9 @@ import { api, state, loadPlayer, go, toast, busy, icon, duelHTML, skHTML, runeHT
 const NICK = /^[A-Za-z0-9가-힣_]{2,12}$/;
 
 function artHTML() {
-  return `<section class="auth-art" aria-label="Draw Your Spell 소개">
+  return `<section class="auth-art" aria-label="SpellBound 소개">
     <div>
-      <h1 class="logo">DRAW YOUR<br><b>SPELL</b></h1>
+      <h1 class="logo">SPELL<br><b>BOUND</b></h1>
       <p class="lead">손으로 룬을 그리면 마법이 나가는 VR 마법사 1:1 대전. 유닛을 밀어 상대 넥서스를 먼저 무너뜨리세요.</p>
     </div>
     <div style="height:min(30vh,260px);margin:18px 0">${duelHTML()}</div>

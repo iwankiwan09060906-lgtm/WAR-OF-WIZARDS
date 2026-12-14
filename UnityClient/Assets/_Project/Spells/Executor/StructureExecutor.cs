@@ -69,6 +69,15 @@ namespace SpellboundVR.Spells.Executor
             float along = def.SummonKind == MinionKind.SummonHut || arena.FilledPolygon
                 ? Mathf.Clamp(Mathf.Clamp01(request.TargetDepth) * frame.Length, min, max)
                 : frame.Along(world.GetPlacementPosition(team, lane));
+            if (arena.IsFree)
+            {
+                // 자유 이동전: 조준한 지점 — 상대 타워 사거리 바깥(내 쪽)까지 어디든. 지점의 좌우 위치에서 내 진영 정면으로 뻗은 선 위를 찾는다
+                Vector2 aim = SpellDamage.FreePoint(world, request);
+                Vector2 basePos = arena.BasePosition(team);
+                frame = new LaneFrame(new Vector2(aim.x, basePos.y), arena.SeatForward(team), arena.FieldLength);
+                max = Mathf.Max(min, arena.FreePlacementMaxAlong);
+                along = Mathf.Clamp(frame.Along(aim), min, max);
+            }
             int replaced = world.CountTeamUnits(team, def.SummonKind, out int oldest) >= MaxCount(def.SummonKind) ? oldest : 0;
             CollectPlaced(world, replaced);
 
@@ -82,6 +91,7 @@ namespace SpellboundVR.Spells.Executor
                 for (int l = 0; l < 3; l++)
                 {
                     pos = frame.Point(a, l == 0 ? 0f : (l == 1 ? side : -side));
+                    if (arena.IsFree && (pos.x < arena.MinU + 0.5f || pos.x > arena.MaxU - 0.5f)) continue; // 넓은 전장 가장자리 밖
                     if (IsFree(world, pos)) return true;
                 }
             }

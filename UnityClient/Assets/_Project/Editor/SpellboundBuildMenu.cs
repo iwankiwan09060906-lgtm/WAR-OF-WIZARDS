@@ -1,6 +1,8 @@
 // 빌드 메뉴 (§2.3 테스트 환경: Quest 3 + PC 서버)
 //   Spellbound > Build > ★ Quest APK — VR 전체 흐름 → Builds/Quest/WarOfWizards_VR.apk  (추천: 로그인 → 덱 → 경기 → 결과 저장 → 로비/종료)
 //     경기는 헤드셋 안에서 봇과 (PC 게임 서버 불필요). 로그인 · 덱 · 전적은 이 PC의 웹 백엔드(StartServer.bat)에 저장된다.
+//   Spellbound > Build > Quest APK (Release, 스토어 업로드용) → Builds/Quest/WarOfWizards_Release.apk (VR 전체 흐름, Player Settings 의 키스토어로 서명, Version Code +1)
+//     명령줄: SPELLBOUND_KEYSTORE_PASS=<비밀번호> Unity.exe -batchmode -quit -executeMethod SpellboundVR.EditorTools.SpellboundBuildMenu.BuildQuestRelease
 //   Spellbound > Build > Quest APK (Fusion Client)  → Builds/Quest/Spellbound.apk
 //   Spellbound > Build > Quest APK (Offline vs Bot) → Builds/Quest/Spellbound_Offline.apk
 //   Spellbound > Build > Quest APK (Offline vs Bot, Clean Build) → 같은 파일, 빌드 캐시를 비우고 처음부터 (기기에서 시작 직후 꺼질 때)
@@ -15,6 +17,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using SpellboundVR.Core;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -31,6 +34,32 @@ namespace SpellboundVR.EditorTools
         public static void BuildQuestFullFlow()
         {
             BuildQuest(BootMode.LocalVsBot, "WarOfWizards_VR.apk");
+        }
+
+        /// <summary>Meta Horizon 대시보드 업로드용 — Development 끔, 키스토어 서명, Version Code 자동 +1</summary>
+        [MenuItem("Spellbound/Build/Quest APK (Release, 스토어 업로드용)", priority = 38)]
+        public static void BuildQuestRelease()
+        {
+            string pass = System.Environment.GetEnvironmentVariable("SPELLBOUND_KEYSTORE_PASS");
+            string keyPass = pass;
+            // git 제외 로컬 파일: <키스토어 이름>_keystore_password.txt — 1줄 키스토어 비밀번호, 2줄(있으면) 키 비밀번호
+            string passFile = Path.Combine(Application.dataPath, "..", Path.GetFileNameWithoutExtension(PlayerSettings.Android.keystoreName) + "_keystore_password.txt");
+            if (string.IsNullOrEmpty(pass) && File.Exists(passFile))
+            {
+                var lines = File.ReadAllLines(passFile).Where(l => l.Trim().Length > 0 && !l.StartsWith("#")).Select(l => l.Trim()).ToArray();
+                if (lines.Length > 0) { pass = lines[0]; keyPass = lines.Length > 1 ? lines[1] : lines[0]; }
+            }
+            if (!string.IsNullOrEmpty(pass)) { PlayerSettings.Android.keystorePass = pass; PlayerSettings.Android.keyaliasPass = keyPass; }
+            if (!PlayerSettings.Android.useCustomKeystore || string.IsNullOrEmpty(PlayerSettings.Android.keystorePass))
+            {
+                Debug.LogError("[Spellbound Build] Release 는 키스토어 비밀번호가 필요합니다 (" + passFile + " 또는 SPELLBOUND_KEYSTORE_PASS)");
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+                return;
+            }
+            PlayerSettings.Android.bundleVersionCode++; // 대시보드는 같은 Version Code 를 두 번 받지 않는다
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Spellbound Build] Release Version Code = " + PlayerSettings.Android.bundleVersionCode + " (패키지 " + PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) + ")");
+            if (!BuildQuest(BootMode.LocalVsBot, "WarOfWizards_Release.apk", release: true) && Application.isBatchMode) EditorApplication.Exit(1);
         }
 
         [MenuItem("Spellbound/Build/Write Quest Server Address (this PC)", priority = 44)]
@@ -123,6 +152,17 @@ namespace SpellboundVR.EditorTools
             }
         }
 
+        /// <summary>헤드셋 없는 PC 플레이어용 — Quest 전체 흐름과 같다 (로그인 → 로비 → 매칭 → 백엔드가 켠 경기 서버에 접속)</summary>
+        [MenuItem("Spellbound/Build/PC Client (Windows, 전체 흐름)", priority = 42)]
+        public static void BuildPcClient()
+        {
+            string dir = Path.Combine(RepoRoot, "Builds", "PC");
+            Directory.CreateDirectory(dir);
+            bool ok = Build(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, Path.Combine(dir, "Spellbound.exe"), BootMode.LocalVsBot, release: true); // 개발 콘솔 · "Development Build" 표시 없이
+            if (ok) Debug.Log("[Spellbound Build] PC 클라이언트 빌드 완료: " + Path.Combine(dir, "Spellbound.exe"));
+            else if (Application.isBatchMode) EditorApplication.Exit(1);
+        }
+
         /// <summary>StartServer.bat 이 켠 게임 서버가 exe 를 잡고 있으면 빌드가 실패한다 — 끄고, 빌드가 끝날 때까지 다시 켜지 않게 표시한다</summary>
         private static void StopRunningServers(string buildingMarker)
         {
@@ -131,17 +171,18 @@ namespace SpellboundVR.EditorTools
             using (var process = System.Diagnostics.Process.Start(info)) process.WaitForExit(5000);
         }
 
-        private static void BuildQuest(BootMode mode, string fileName, bool clean = false)
+        private static bool BuildQuest(BootMode mode, string fileName, bool clean = false, bool release = false)
         {
             string dir = Path.Combine(RepoRoot, "Builds", "Quest");
             Directory.CreateDirectory(dir);
             string url = WriteServerAddress();
             if (url == null) Debug.LogWarning("[Spellbound Build] 이 PC의 LAN 주소를 찾지 못해 Quest에서 C01 '주소 변경'으로 직접 넣어야 합니다.");
-            if (Build(BuildTarget.Android, BuildTargetGroup.Android, Path.Combine(dir, fileName), mode, clean))
-                Debug.Log("[Spellbound Build] Quest APK 빌드 완료: " + Path.Combine(dir, fileName) + (url != null ? "  (백엔드 " + url + ")" : ""));
+            bool ok = Build(BuildTarget.Android, BuildTargetGroup.Android, Path.Combine(dir, fileName), mode, clean, release);
+            if (ok) Debug.Log("[Spellbound Build] Quest APK 빌드 완료: " + Path.Combine(dir, fileName) + (url != null ? "  (백엔드 " + url + ")" : ""));
+            return ok;
         }
 
-        private static bool Build(BuildTarget target, BuildTargetGroup group, string output, BootMode mode, bool clean = false)
+        private static bool Build(BuildTarget target, BuildTargetGroup group, string output, BootMode mode, bool clean = false, bool release = false)
         {
             var scene = EditorSceneManager.OpenScene(SpellboundSetupWizard.BattleScenePath, OpenSceneMode.Single);
             var bootstrap = Object.FindFirstObjectByType<GameBootstrap>();
@@ -152,6 +193,13 @@ namespace SpellboundVR.EditorTools
             }
 
             var previous = bootstrap.bootMode;
+            bool previousKeystore = PlayerSettings.Android.useCustomKeystore;
+            // 개발 빌드에서 키스토어 비밀번호가 없으면 (명령줄 빌드 포함) 디버그 키로 — Release 는 비밀번호 필수
+            if (target == BuildTarget.Android && !release && previousKeystore && string.IsNullOrEmpty(PlayerSettings.Android.keystorePass))
+            {
+                Debug.Log("[Spellbound Build] 키스토어 비밀번호가 없어 디버그 키로 서명합니다 (기기의 APK 가 다른 키면 먼저 지우고 설치)");
+                PlayerSettings.Android.useCustomKeystore = false;
+            }
             bootstrap.bootMode = mode;
             EditorUtility.SetDirty(bootstrap);
             EditorSceneManager.SaveScene(scene);
@@ -167,7 +215,7 @@ namespace SpellboundVR.EditorTools
                     locationPathName = output,
                     target = target,
                     targetGroup = group,
-                    options = BuildOptions.Development | (clean ? BuildOptions.CleanBuildCache : BuildOptions.None),
+                    options = (release ? BuildOptions.None : BuildOptions.Development) | (clean ? BuildOptions.CleanBuildCache : BuildOptions.None),
                 };
                 var report = BuildPipeline.BuildPlayer(options);
                 bool ok = report.summary.result == BuildResult.Succeeded;
@@ -176,6 +224,7 @@ namespace SpellboundVR.EditorTools
             }
             finally
             {
+                PlayerSettings.Android.useCustomKeystore = previousKeystore;
                 scene = EditorSceneManager.OpenScene(SpellboundSetupWizard.BattleScenePath, OpenSceneMode.Single);
                 bootstrap = Object.FindFirstObjectByType<GameBootstrap>();
                 if (bootstrap != null)

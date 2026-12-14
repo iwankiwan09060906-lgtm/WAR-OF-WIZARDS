@@ -39,6 +39,13 @@ namespace SpellboundVR.Utils
             }
         }
 
+        public static bool MouseUp(int button)
+        {
+            var m = Mouse.current;
+            if (m == null) return false;
+            return button == 0 ? m.leftButton.wasReleasedThisFrame : button == 1 ? m.rightButton.wasReleasedThisFrame : m.middleButton.wasReleasedThisFrame;
+        }
+
         public static bool MouseDown(int button)
         {
             var m = Mouse.current;

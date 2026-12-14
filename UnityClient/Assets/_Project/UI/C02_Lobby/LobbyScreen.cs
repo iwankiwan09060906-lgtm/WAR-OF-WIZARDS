@@ -180,6 +180,7 @@ namespace SpellboundVR.UI
             PlayerChoice(buttons, "4인 개인전", 4);
             PlayerChoice(buttons, "2대2 팀전", MatchContext.Team2Players);
             PlayerChoice(buttons, "1:1 대전", 2);
+            PlayerChoice(buttons, "자유 이동전", MatchContext.FreePlayers);
             UiKit.Button(buttons, "← 돌아가기", BtnStyle.Ghost, () => ChooseMatch(false), 176, 48, UiTheme.FontSmall);
             if (MetaState.Offline)
             {

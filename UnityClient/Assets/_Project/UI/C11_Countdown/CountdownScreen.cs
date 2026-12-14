@@ -61,9 +61,10 @@ namespace SpellboundVR.UI
             var col = UiKit.VBox(parent, 16, 0, TextAnchor.MiddleCenter, "Seats");
             UiKit.Size(col, -1, -1, 1);
             bool polygon = MetaState.Match != null && MetaState.Match.IsPolygon;
-            _seatCount = polygon ? TeamUtil.TeamCount : 4;
+            bool free = MetaState.Match != null && MetaState.Match.IsFree;
+            _seatCount = polygon ? TeamUtil.TeamCount : free ? 2 : 4;
             bool team2 = MetaState.Match != null && MetaState.Match.IsTeam2;
-            UiKit.Label(col, polygon ? "다인전 — 모인 인원만큼 정다각형" : team2 ? "2대2 팀전" : "4인 개인전", UiTheme.FontTitle, UiTheme.Enemy, true, TextAnchor.MiddleCenter);
+            UiKit.Label(col, polygon ? "다인전 — 모인 인원만큼 정다각형" : team2 ? "2대2 팀전" : free ? "자유 이동전" : "4인 개인전", UiTheme.FontTitle, UiTheme.Enemy, true, TextAnchor.MiddleCenter);
             for (int i = 0; i < _seatCount; i++)
             {
                 _seats[i] = UiKit.Label(col, "", UiTheme.FontTitle - 2, UiTheme.Text2, true, TextAnchor.MiddleLeft);
@@ -154,7 +155,7 @@ namespace SpellboundVR.UI
                     if (_sub != null && s != null && ctx != null && ctx.Players > 2 && s.Header.BotFillIn >= 0f)
                         _sub.text = ctx.IsPolygon
                             ? $"입장 {present}명 · {Mathf.CeilToInt(s.Header.BotFillIn)}초 뒤 3명이 안 되면 AI 가 채웁니다 (3명이 모이면 시작)"
-                            : $"입장 {present} / 4명 · {Mathf.CeilToInt(s.Header.BotFillIn)}초 뒤 빈자리는 AI 가 채웁니다";
+                            : $"입장 {present} / {_seatCount}명 · {Mathf.CeilToInt(s.Header.BotFillIn)}초 뒤 빈자리는 AI 가 채웁니다";
                     break;
             }
             if (_cancel != null) _cancel.SetActive(flow.Phase != MatchPhase.Countdown && flow.Phase != MatchPhase.Playing);

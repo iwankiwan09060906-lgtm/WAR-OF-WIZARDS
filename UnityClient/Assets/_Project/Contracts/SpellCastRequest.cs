@@ -21,5 +21,8 @@ namespace SpellboundVR.Contracts
 
         /// <summary>0 ~ 1 정규화 깊이. Area(범위 지정) 조준 전용, 그 외는 무시(§5, §6.3)</summary>
         public float TargetDepth;
+
+        /// <summary>자유 이동전 조준 지점 (아레나 공간 u, v). 범위 스킬은 이 지점, 바라보는 방향 스킬은 시전자 → 이 지점 방향 (그 외 모드는 무시)</summary>
+        public UnityEngine.Vector2 TargetPoint;
     }
 }

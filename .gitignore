@@ -123,3 +123,8 @@ Tools/BotLab/UnityCheck/bin/
 Tools/BotLab/UnityCheck/obj/
 Builds/
 GestureTools/MediaPipe/python/
+
+# Release 서명 키 (비밀번호와 함께 따로 백업)
+UnityClient/wow_release.keystore
+UnityClient/wow_release_keystore_password.txt
+UnityClient/user_keystore_password.txt

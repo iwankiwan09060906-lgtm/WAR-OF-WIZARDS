@@ -37,12 +37,17 @@ namespace SpellboundVR.Input
             _last = default;
             if (markerView != null)
             {
-                float radius = spell != null && spell.Targeting == SpellTargeting.Area ? spell.Radius : 0f;
-                if (spell != null && spell.Behavior == SpellBehaviorType.ArrowVolley) radius += ArrowVolleyRoutine.Spread;
-                markerView.Show(spell != null ? spell.ThemeColor : Color.white, radius);
                 var arena = _session.Arena;
                 var behavior = spell != null ? spell.Behavior : SpellBehaviorType.None;
-                if (behavior == SpellBehaviorType.PoisonField)
+                float radius = spell != null && spell.Targeting == SpellTargeting.Area ? spell.Radius : 0f;
+                if (spell != null && spell.Behavior == SpellBehaviorType.ArrowVolley) radius += ArrowVolleyRoutine.Spread;
+                if (arena.IsFree && behavior == SpellBehaviorType.BlindShot) radius = BlindShot.FreeRadius;
+                bool freeCircle = arena.IsFree && (behavior == SpellBehaviorType.PoisonField || behavior == SpellBehaviorType.RageField);
+                if (freeCircle) radius = behavior == SpellBehaviorType.PoisonField ? arena.FreePoisonRadius : arena.FreeFieldRadius;
+                markerView.Show(spell != null ? spell.ThemeColor : Color.white, radius);
+                if (freeCircle)
+                    markerView.SetShape(Vector2.zero, false);                                                                // 자유 이동전: 원 (지름 = 전장 폭)
+                else if (behavior == SpellBehaviorType.PoisonField)
                     markerView.SetShape(new Vector2(arena.BandHalfWidth, spell.FieldHalfDepth), true);                       // 띠 (1:1 은 3열 전체, 개인전은 레인 안)
                 else if (behavior == SpellBehaviorType.RageField)
                     markerView.SetShape(new Vector2(arena.BandHalfWidth, RageRoutine.HalfDepth(spell, arena)), true);        // 띠 × 타워~넥서스 폭

@@ -28,7 +28,9 @@ namespace SpellboundVR.Spells.Behaviors
         public static void Apply(SpellDefinition def, ISpellWorld world, Team team, Vector2 target, ref ProjectileLaunch launch, int side = 0)
         {
             if (!def.FromOffMap) return;
-            var lane = world.Arena.GetLane(team, launch.WorldColumn);
+            // 자유 이동전: 레인 대신 시전자 → 도착 지점 방향 (worldColumn 자리에는 방향이 들어 있다)
+            var lane = world.Arena.IsFree ? world.Arena.Ray(team, world.GetPlayerPosition(team), target, world.Arena.FieldLength)
+                                          : world.Arena.GetLane(team, launch.WorldColumn);
             if (side == 0) side = Side(world, team, lane, target);
             launch.From = world.Arena.OffMapPoint(lane, def.OffMap, target, side, def.OffMapDistance);
             Launch(def, target, ref launch);

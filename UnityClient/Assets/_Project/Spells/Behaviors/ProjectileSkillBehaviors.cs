@@ -14,10 +14,46 @@ namespace SpellboundVR.Spells.Behaviors
     public sealed class BlindShot : IProjectileHitHandler
     {
         private readonly float _duration;
+        /// <summary>자유 이동전 범위 연막 — 이 스킬 정의로 범위 피해 (null 이면 플레이어 단일 탄)</summary>
+        private readonly SpellDefinition _area;
+        private static readonly System.Collections.Generic.List<int> s_buffer = new System.Collections.Generic.List<int>(48);
 
-        private BlindShot(float duration)
+        /// <summary>자유 이동전 연막 반경 — 파이어볼(S03 Radius 2.35) × 2.5. 1:1 의 S01 Radius 는 그대로 둔다</summary>
+        public const float FreeRadius = 2.35f * 2.5f;
+
+        private BlindShot(float duration, SpellDefinition area = null)
         {
             _duration = duration;
+            _area = area;
+        }
+
+        /// <summary>
+        /// 자유 이동전: 파이어볼처럼 조준 지점에 떨어져 반경 FreeRadius(파이어볼 반경의 2.5배) 안을 친다 —
+        /// 안의 적 유닛 · 구조물과 상대 플레이어에게 피해, 실제로 맞은 플레이어는 시야 암전
+        /// </summary>
+        public static void LaunchArea(SpellDefinition def, ISpellWorld world, Team casterTeam, Vector2 center, int heading, float focus)
+        {
+            Vector2 from = SpellDamage.Muzzle(world, casterTeam);
+            world.PublishFx(def.SpellId, VfxPart.Cast, from, 1.5f, heading);
+            var launch = new ProjectileLaunch
+            {
+                SpellId = def.SpellId,
+                CasterTeam = casterTeam,
+                WorldColumn = heading,
+                From = from,
+                Height = 1.5f,
+                Speed = Mathf.Max(1f, def.ProjectileSpeed),
+                Damage = def.BaseDamage,
+                IsPlayerSkill = true,
+                FocusBonus = SpellDamage.DamageFocus(def, focus),
+                Mode = ProjectileMode.Point,
+                TargetPoint = center,
+                TargetHeight = 0.3f,
+                ArcHeight = def.ArcHeight,
+                OnHit = new BlindShot(def.EffectDuration, def),
+            };
+            OffMapShot.Apply(def, world, casterTeam, center, ref launch);
+            world.LaunchProjectile(launch);
         }
 
         public static void Launch(SpellDefinition def, ISpellWorld world, Team casterTeam, int worldColumn, float focus)
@@ -48,6 +84,20 @@ namespace SpellboundVR.Spells.Behaviors
 
         public void OnProjectileArrived(ISpellWorld world, in ProjectileArrival arrival)
         {
+            if (_area != null)
+            {
+                world.CollectEnemyUnitsInRadius(arrival.CasterTeam, arrival.Position, FreeRadius, s_buffer);
+                for (int i = 0; i < s_buffer.Count; i++)
+                    SpellDamage.HitUnit(world, _area.SpellId, arrival.CasterTeam, s_buffer[i], arrival.Damage, arrival.FocusBonus);
+                for (int t = 0; t < world.Arena.TeamCount; t++)
+                {
+                    var enemy = (Team)t;
+                    if (Core.TeamUtil.Allied(enemy, arrival.CasterTeam) || !SpellDamage.EnemyPlayerInRadius(world, enemy, arrival.Position, FreeRadius)) continue;
+                    if (SpellDamage.HitEnemyPlayer(world, _area.SpellId, arrival.CasterTeam, enemy, arrival.Damage, arrival.FocusBonus) > 0f)
+                        world.BlindPlayer(enemy, _duration);
+                }
+                return;
+            }
             // 회피 · MISS · 쉴드 흡수 · 반사면 0 → 암전 없음 ("방어하지 않았다면")
             if (arrival.AppliedDamage <= 0f) return;
             world.BlindPlayer(arrival.TargetTeam, _duration);
@@ -129,9 +179,10 @@ namespace SpellboundVR.Spells.Behaviors
             float angle = index * 2.399963f;
             float radius = Spread * Mathf.Sqrt(index / (float)Mathf.Max(1, _def.ShotCount - 1));
             float halfWidth = world.Arena.LaneHalfWidth;
-            float lateral = Mathf.Clamp(_lane.Lateral(_center) + Mathf.Cos(angle) * radius, -halfWidth, halfWidth);
+            float lateral = _lane.Lateral(_center) + Mathf.Cos(angle) * radius;
+            if (!world.Arena.IsFree) lateral = Mathf.Clamp(lateral, -halfWidth, halfWidth); // 자유 이동전은 레인에 묶이지 않는다
             float along = Mathf.Clamp(_lane.Along(_center) + Mathf.Sin(angle) * radius, 0f, _lane.Length);
-            Vector2 target = _lane.Point(along) + _lane.Right * lateral;
+            Vector2 target = world.Arena.ClampToField(_lane.Point(along) + _lane.Right * lateral);
             var launch = new ProjectileLaunch
             {
                 SpellId = _def.SpellId,

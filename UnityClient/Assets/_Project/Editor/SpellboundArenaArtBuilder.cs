@@ -445,7 +445,7 @@ namespace SpellboundVR.EditorTools
             var root = new GameObject(name).transform;
             Undo.RegisterCreatedObjectUndo(root.gameObject, "Arena Art");
             root.SetParent(arena, true); // 월드 원점 유지 — 자식 좌표 = 월드 좌표
-            SetStatic(root.gameObject);
+            MarkMovable(root.gameObject);
             return root;
         }
 
@@ -486,7 +486,7 @@ namespace SpellboundVR.EditorTools
             if (straight == null) return;
             var parent = new GameObject(ArtPrefix + "Walls").transform;
             parent.SetParent(root, false);
-            SetStatic(parent.gameObject);
+            MarkMovable(parent.gameObject);
 
             // 한 토막 크기 (길이 = 로컬 x)
             var probe = (GameObject)PrefabUtility.InstantiatePrefab(straight);
@@ -522,7 +522,7 @@ namespace SpellboundVR.EditorTools
                 go.transform.localScale = Vector3.one * CornerScale;
                 PlaceOnFloor(go, corners[i]);
                 StripColliders(go);
-                SetStatic(go);
+                MarkMovable(go);
             }
         }
 
@@ -541,7 +541,7 @@ namespace SpellboundVR.EditorTools
                 go.transform.localScale = Vector3.one * WallScale;
                 PlaceOnFloor(go, Vector3.Lerp(a, b, (i + 0.5f) / count));
                 StripColliders(go);
-                SetStatic(go);
+                MarkMovable(go);
             }
         }
 
@@ -570,12 +570,12 @@ namespace SpellboundVR.EditorTools
             r.sharedMaterials = new[] { rockMat, FloorMaterial() };
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = true;
-            SetStatic(go);
+            MarkMovable(go);
 
             // 멀리 둘러싼 절벽: AEGIS 바위를 크게 (세로로 더 늘려 심연 아래까지)
             var parent = new GameObject(ArtPrefix + "FarCliffs").transform;
             parent.SetParent(root, false);
-            SetStatic(parent.gameObject);
+            MarkMovable(parent.gameObject);
             var rocks = CliffRockNames.Select(n => Load<GameObject>(RockPrefabs + n + ".prefab")).Where(p => p != null).ToArray();
             if (rocks.Length == 0) return;
             float cx = (f.MinX + f.MaxX) * 0.5f;
@@ -598,7 +598,7 @@ namespace SpellboundVR.EditorTools
             t.position += new Vector3(at.x - b.center.x, top - b.max.y, at.z - b.center.z);
             StripColliders(go);
             foreach (var rr in go.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = ShadowCastingMode.Off;
-            SetStatic(go);
+            MarkMovable(go);
         }
 
         /// <summary>벽 안쪽 어깨(레인 밖)와 발판 뒤 구석에 작은 바위 무더기</summary>
@@ -608,7 +608,7 @@ namespace SpellboundVR.EditorTools
             if (rocks.Length == 0) return;
             var parent = new GameObject(ArtPrefix + "Decor").transform;
             parent.SetParent(root, false);
-            SetStatic(parent.gameObject);
+            MarkMovable(parent.gameObject);
             var rng = new System.Random(77);
             float laneEdge = 1.5f * spacing;
             float shoulder = Mathf.Max(0.3f, (f.MaxX - laneEdge) - 1f); // 레인 끝 → 벽 안쪽
@@ -632,7 +632,7 @@ namespace SpellboundVR.EditorTools
             t.localScale = Vector3.one * Lerp(rng, 1.2f, 2.2f);
             PlaceOnFloor(go, at);
             StripColliders(go);
-            SetStatic(go);
+            MarkMovable(go);
         }
 
         private static float Lerp(System.Random rng, float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
@@ -954,8 +954,9 @@ namespace SpellboundVR.EditorTools
             r.enabled = false;
         }
 
-        private static void SetStatic(GameObject go) =>
-            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+        /// <summary>정적 배칭을 끈다 — 자유 이동전이 실행 중에 바닥을 넓히고 벽 · 바위를 옮긴다 (DuelArenaView.WidenArt)</summary>
+        private static void MarkMovable(GameObject go) =>
+            GameObjectUtility.SetStaticEditorFlags(go, 0);
 
         private static Transform FindAnywhere(Transform root, string name)
         {

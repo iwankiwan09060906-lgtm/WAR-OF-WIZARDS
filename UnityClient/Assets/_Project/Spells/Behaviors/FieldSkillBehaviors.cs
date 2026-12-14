@@ -71,6 +71,9 @@ namespace SpellboundVR.Spells.Behaviors
         private readonly float _along;
         private readonly int _worldColumn;
         private readonly float _focus;
+        /// <summary>자유 이동전: 띠 대신 떨어진 지점 중심 원 (반경 = 전장 좌우 폭의 절반)</summary>
+        private readonly Vector2 _center;
+        private readonly float _circle;
         private readonly int[] _ids = new int[MaxTracked];
         private readonly int[] _stacks = new int[MaxTracked];
         private int _tracked;
@@ -85,8 +88,10 @@ namespace SpellboundVR.Spells.Behaviors
             _along = _band.Along(center);
             _worldColumn = worldColumn;
             _focus = SpellDamage.DamageFocus(def, focus);
-            // 장판 VFX는 3열 폭으로 제작 → 1:1 은 전장 가운데, 개인전은 레인 위에 레인을 가로질러 둔다
-            var bandCenter = _band.Point(_along);
+            _center = center;
+            _circle = world.Arena.IsFree ? world.Arena.FreePoisonRadius : 0f;
+            // 장판 VFX는 3열 폭으로 제작 → 1:1 은 전장 가운데, 개인전은 레인 위에 레인을 가로질러 둔다 (자유 이동전은 떨어진 자리)
+            var bandCenter = _circle > 0f ? center : _band.Point(_along);
             world.PublishFx(def.SpellId, VfxPart.Impact, bandCenter, 0f, worldColumn);
             world.PublishFx(def.SpellId, VfxPart.Field, bandCenter, 0.02f, worldColumn);
         }
@@ -106,6 +111,19 @@ namespace SpellboundVR.Spells.Behaviors
         private void ApplyTick(ISpellWorld world)
         {
             var arena = world.Arena;
+            if (_circle > 0f)
+            {
+                world.CollectEnemyUnitsInRadius(_team, _center, _circle, s_buffer);
+                for (int i = 0; i < s_buffer.Count; i++)
+                    SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], TickDamage(Stack(s_buffer[i])), _focus);
+                for (int t = 0; t < arena.TeamCount; t++)
+                {
+                    var enemy = (Team)t;
+                    if (!TeamUtil.Allied(enemy, _team) && SpellDamage.EnemyPlayerInRadius(world, enemy, _center, _circle))
+                        SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, enemy, TickDamage(Stack(world.GetPlayerId(enemy))), _focus);
+                }
+                return;
+            }
             float min = _along - _def.FieldHalfDepth;
             float max = _along + _def.FieldHalfDepth;
             world.CollectEnemyUnitsInLaneRect(_team, _band, min, max, arena.BandHalfWidth, s_buffer);
@@ -166,31 +184,35 @@ namespace SpellboundVR.Spells.Behaviors
         private float _elapsed;
 
         public TornadoRoutine(SpellDefinition def, ISpellWorld world, Team team, int worldColumn, float focus)
+            : this(def, world, team, world.Arena.GetLane(team, worldColumn), worldColumn, focus) { }
+
+        /// <param name="lane">나아갈 길 — 레인, 또는 자유 이동전의 시전자가 바라보는 방향 (worldColumn 은 연출용)</param>
+        public TornadoRoutine(SpellDefinition def, ISpellWorld world, Team team, LaneFrame lane, int worldColumn, float focus)
         {
             _def = def;
             _team = team;
-            _lane = world.Arena.GetLane(team, worldColumn);
+            _lane = lane;
             _focus = SpellDamage.DamageFocus(def, focus);
             // 깊이(m, 시전자 발판 기준)로 계산 — 진영 방향과 무관. 시전자 바로 앞에서 출발
             _startDepth = Mathf.Clamp01(def.LaneStartDepth) * _lane.Length;
             _endDepth = Mathf.Max(_startDepth + 1f, Mathf.Clamp01(def.LaneEndDepth) * _lane.Length);
             _duration = Mathf.Max(0.3f, def.EffectDuration);
 
-            world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 1.5f, world.GetPlayerWorldColumn(team));
+            world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 1.5f, world.Arena.IsFree ? worldColumn : world.GetPlayerWorldColumn(team));
             // 회오리 비주얼 = 레인을 따라 같은 속도로 움직이는 지점 투사체 (판정은 이 루틴이 한다)
             world.LaunchProjectile(new ProjectileLaunch
             {
                 SpellId = def.SpellId,
                 CasterTeam = team,
                 WorldColumn = worldColumn,
-                From = _lane.Point(_startDepth),
+                From = world.Arena.ClampToField(_lane.Point(_startDepth)),
                 Height = 0.05f,
                 Speed = (_endDepth - _startDepth) / _duration,
                 Damage = 0f,
                 IsPlayerSkill = true,
                 FocusBonus = 1f,
                 Mode = ProjectileMode.Point,
-                TargetPoint = _lane.Point(_endDepth),
+                TargetPoint = world.Arena.ClampToField(_lane.Point(_endDepth)),
                 TargetHeight = 0.05f,
                 SuppressImpactFx = true,
             });
@@ -212,6 +234,21 @@ namespace SpellboundVR.Spells.Behaviors
                 float depth = _lane.Along(pos);
                 float target = front + r * 0.6f;
                 if (target > depth) world.PushUnit(id, _lane.Dir * (target - depth), Mathf.Max(0f, _def.EffectRatio));
+            }
+
+            // 자유 이동전: 회오리 안의 상대 플레이어도 맞고 같이 밀려난다 (전장 · 이동 한계 안까지만)
+            if (world.Arena.IsFree)
+            {
+                for (int t = 0; t < world.Arena.TeamCount; t++)
+                {
+                    var enemy = (Team)t;
+                    if (TeamUtil.Allied(enemy, _team) || !world.IsPlayerAlive(enemy)) continue;
+                    Vector2 pos = world.GetPlayerPosition(enemy);
+                    if (!LightningRoutine.InRect(_lane, pos, front - r, front + r, world.Arena.LaneHalfWidth)) continue;
+                    if (TakeHit(world.GetPlayerId(enemy))) SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, enemy, _def.BaseDamage, _focus);
+                    float depth = _lane.Along(pos), target = front + r * 0.6f;
+                    if (target > depth) world.PushPlayer(enemy, _lane.Dir * (target - depth));
+                }
             }
             return _elapsed < _duration;
         }
@@ -259,7 +296,9 @@ namespace SpellboundVR.Spells.Behaviors
         {
             _def = def;
             _team = team;
-            _lane = world.Arena.GetLane(team, worldColumn);
+            // 자유 이동전: 같은 크기 직사각형을 조준 지점에 — 세로(긴 쪽)가 시전자 → 지점 방향
+            _lane = world.Arena.IsFree ? world.Arena.Ray(team, world.GetPlayerPosition(team), center, world.Arena.FieldLength)
+                                       : world.Arena.GetLane(team, worldColumn);
             _along = _lane.Along(center);
             _target = world.GetLaneTarget(team, worldColumn);
             _aimColumn = world.GetAimColumn(team, worldColumn);
@@ -267,7 +306,7 @@ namespace SpellboundVR.Spells.Behaviors
             _focus = SpellDamage.DamageFocus(def, focus);
             _halfDepth = Mathf.Max(0.5f, def.FieldHalfDepth);
             _timer = Mathf.Max(0f, def.TelegraphDelay);
-            world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 2f, world.GetPlayerWorldColumn(team));
+            world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 2f, world.Arena.IsFree ? worldColumn : world.GetPlayerWorldColumn(team));
             for (int i = 0; i < s_marks.Length; i++)
                 world.PublishFx(def.SpellId, VfxPart.Telegraph, Mark(world, s_marks[i]), 0.05f, worldColumn);
         }
@@ -304,6 +343,18 @@ namespace SpellboundVR.Spells.Behaviors
             for (int i = 0; i < s_buffer.Count; i++)
                 SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage, _focus);
 
+            if (world.Arena.IsFree)
+            {
+                // 자유 이동전: 낙뢰 순간 직사각형 안에 선 상대 (칸이 없으니 위치로만 판정)
+                for (int t = 0; t < world.Arena.TeamCount; t++)
+                {
+                    var enemy = (Team)t;
+                    if (TeamUtil.Allied(enemy, _team) || !world.IsPlayerAlive(enemy)) continue;
+                    if (InRect(_lane, world.GetPlayerPosition(enemy), min, max, half))
+                        SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, enemy, _def.BaseDamage, _focus);
+                }
+                return;
+            }
             // 상대 플레이어: 낙뢰 순간 범위 안(그 열 + 깊이)에 서 있으면 명중 (§11.2 회피 = 순간 위치)
             for (int k = 0; k < SpellDamage.TargetCount(world); k++)
             {
@@ -313,6 +364,13 @@ namespace SpellboundVR.Spells.Behaviors
                 if (along >= min - SpellDamage.PlayerBodyRadius && along <= max + SpellDamage.PlayerBodyRadius)
                     SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, target, _def.BaseDamage, _focus, _def.Dodgeable, _aimColumn);
             }
+        }
+
+        /// <summary>플레이어 몸이 좌표계 직사각형(along [min, max] × lateral ±half) 안에 걸치는가</summary>
+        public static bool InRect(in LaneFrame lane, Vector2 p, float min, float max, float half)
+        {
+            float along = lane.Along(p), r = SpellDamage.PlayerBodyRadius;
+            return along >= min - r && along <= max + r && Mathf.Abs(lane.Lateral(p)) <= half + r;
         }
     }
 
@@ -333,16 +391,17 @@ namespace SpellboundVR.Spells.Behaviors
         private bool _fired;
         private int _playerHits;
 
-        public LaserRoutine(SpellDefinition def, ISpellWorld world, Team team, int worldColumn, float focus)
+        /// <param name="lane">빔이 지나는 길 — 레인, 또는 자유 이동전의 시전자가 바라보는 방향 (worldColumn 은 연출용)</param>
+        public LaserRoutine(SpellDefinition def, ISpellWorld world, Team team, LaneFrame lane, int worldColumn, float focus)
         {
             _def = def;
             _team = team;
-            _lane = world.Arena.GetLane(team, worldColumn);
+            _lane = lane;
             _target = world.GetLaneTarget(team, worldColumn);
             _aimColumn = world.GetAimColumn(team, worldColumn);
             _worldColumn = worldColumn;
             _focus = SpellDamage.DamageFocus(def, focus);
-            world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 1.6f, world.GetPlayerWorldColumn(team));
+            world.PublishFx(def.SpellId, VfxPart.Cast, SpellDamage.Muzzle(world, team), 1.6f, world.Arena.IsFree ? worldColumn : world.GetPlayerWorldColumn(team));
             world.PublishFx(def.SpellId, VfxPart.Telegraph, _lane.Point(_lane.Length * 0.5f), 1.4f, worldColumn); // §11.2 예고선 (상대에게도 보임)
         }
 
@@ -373,7 +432,26 @@ namespace SpellboundVR.Spells.Behaviors
             float half = Mathf.Min(world.Arena.LaneHalfWidth, _def.Radius);
             world.CollectEnemyUnitsInLaneRect(_team, _lane, 0f, _lane.Length, half, s_buffer);
             for (int i = 0; i < s_buffer.Count; i++)
-                SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage * UnitDamageMultiplier, _focus);
+            {
+                // 유닛 배율은 미니언 · 소환수용 — 자유 이동전에 같이 걸리는 타워 · 넥서스는 기본 피해
+                bool structure = world.TryGetUnitInfo(s_buffer[i], out _, out TargetKind kind, out _) && (kind == TargetKind.Tower || kind == TargetKind.Nexus);
+                SpellDamage.HitUnit(world, _def.SpellId, _team, s_buffer[i], _def.BaseDamage * (structure ? 1f : UnitDamageMultiplier), _focus);
+            }
+
+            if (world.Arena.IsFree)
+            {
+                // 자유 이동전: 매 틱 빔 안에 선 상대 (위치 판정 — 빔 밖으로 나가면 그 틱부터 피함)
+                for (int t = 0; t < world.Arena.TeamCount; t++)
+                {
+                    var enemy = (Team)t;
+                    if (TeamUtil.Allied(enemy, _team) || !world.IsPlayerAlive(enemy)) continue;
+                    if (!LightningRoutine.InRect(_lane, world.GetPlayerPosition(enemy), 0f, _lane.Length, half)) continue;
+                    float hit = SpellDamage.HitEnemyPlayer(world, _def.SpellId, _team, enemy, _def.BaseDamage, _focus);
+                    if (hit > 0f && (_playerHits++ % 3) == 0)
+                        world.PublishFx(_def.SpellId, VfxPart.Impact, world.GetPlayerPosition(enemy), 1.2f, _worldColumn);
+                }
+                return;
+            }
 
             // 상대 플레이어: 매 틱 그 칸에 있으면 명중 (칸을 옮기면 그 틱부터 피함)
             for (int k = 0; k < SpellDamage.TargetCount(world); k++)

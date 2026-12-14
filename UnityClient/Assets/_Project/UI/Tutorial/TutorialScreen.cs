@@ -2,7 +2,7 @@
 //   왼쪽: 동작 목록 5개 (본 동작은 청록 "확인") · 가운데: 큰 표시 + 이름 · 설명 · PC 키 · 연습 구역 · 오른쪽: n / 5 · 다음 · 건너뛰기
 //   프로토타입의 Fireball / Shield / Lightning 3동작 대신 시전 흐름 그대로:
 //     핀치로 룬 그리기 → 주먹(인식) → 검지 포인팅 3초(조준 · 시전) · 손바닥(취소) · 왼손 휘두르기(이동)
-//   "연습" = 손패와 마나 규칙을 적용한 90초 봇전.
+//   "연습" = 손패와 마나 규칙을 적용한 1분 봇전.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -155,7 +155,7 @@ namespace SpellboundVR.UI
             zone.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             zone.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
             UiKit.Size(zone, 620, -1);
-            UiKit.Label(zone, "90초 봇전에서 손패 순환과 마나를 연습합니다", UiTheme.FontSmall, UiTheme.PurpleLight, false, TextAnchor.MiddleCenter);
+            UiKit.Label(zone, "1분 봇전에서 손패 순환과 마나를 연습합니다", UiTheme.FontSmall, UiTheme.PurpleLight, false, TextAnchor.MiddleCenter);
             var practice = UiKit.Button(zone, "연습 시작", BtnStyle.Info, StartPractice, 260, 56);
             practice.GetComponentInChildren<Text>().color = s.Color;
         }

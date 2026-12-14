@@ -54,6 +54,12 @@ namespace SpellboundVR.Combat
                 }
             }
             if (bestUnit != 0) return bestUnit;
+
+            // 자유 이동전: 탐지 범위 안에 선 상대 플레이어 (유닛 다음, 구조물보다 먼저)
+            if (sim.Arena.IsFree && sim.IsPlayerAlive(enemy) &&
+                (sim.GetPlayerPosition(enemy) - unit.Position).sqrMagnitude <= unit.Def.DetectRange * unit.Def.DetectRange)
+                return TeamUtil.PlayerId(enemy);
+
             if (structureId != 0) return structureId;
 
             // §11.1 돌파: 상대 넥서스 파괴 후 상대 플레이어

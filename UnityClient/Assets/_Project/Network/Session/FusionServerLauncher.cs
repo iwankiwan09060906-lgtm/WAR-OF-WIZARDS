@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using Fusion;
 using Fusion.Sockets;
 using SpellboundVR.Combat;
+using SpellboundVR.Core;
 using UnityEngine;
 
 namespace SpellboundVR.Network
@@ -53,7 +54,7 @@ namespace SpellboundVR.Network
                 GameMode = GameMode.Server,
                 SessionName = sessionName,
                 SceneManager = sceneManager,
-                PlayerCount = 4,
+                PlayerCount = TeamUtil.TeamCount, // 다인전 6자리 (4로 두면 5 · 6번째 사람이 GameIsFull 로 못 들어온다)
             };
             if (port > 0) args.Address = NetAddress.Any(port);
 

@@ -182,7 +182,7 @@ namespace SpellboundVR.Backend
             return null;
         }
 
-        /// <summary>"192.168.0.10" → "http://192.168.0.10:8080" (VR 키보드로 IP만 쳐도 되게)</summary>
+        /// <summary>"192.168.0.10" → "http://192.168.0.10:8080" (VR 키보드로 IP만 쳐도 되게). https 주소에는 포트를 붙이지 않는다</summary>
         public static string NormalizeUrl(string url)
         {
             string u = (url ?? string.Empty).Trim().TrimEnd('/');
@@ -191,7 +191,8 @@ namespace SpellboundVR.Backend
             int hostStart = u.IndexOf("://", StringComparison.Ordinal) + 3;
             int pathStart = u.IndexOf('/', hostStart);
             string authority = pathStart < 0 ? u.Substring(hostStart) : u.Substring(hostStart, pathStart - hostStart);
-            if (authority.Length > 0 && authority.IndexOf(':') < 0 && !authority.StartsWith("["))
+            bool https = u.StartsWith("https://", StringComparison.OrdinalIgnoreCase); // 터널 주소 (https://xxx.trycloudflare.com) 는 443 그대로
+            if (!https && authority.Length > 0 && authority.IndexOf(':') < 0 && !authority.StartsWith("["))
                 u = u.Substring(0, hostStart) + authority + ":" + DefaultPort + (pathStart < 0 ? "" : u.Substring(pathStart));
             return u;
         }

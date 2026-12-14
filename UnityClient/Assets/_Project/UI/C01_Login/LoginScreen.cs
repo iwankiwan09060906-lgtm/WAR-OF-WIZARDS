@@ -134,7 +134,7 @@ namespace SpellboundVR.UI
         {
             var logo = UiKit.VBox(card, 14, 8, TextAnchor.MiddleLeft, "Logo");
             UiKit.Size(logo, 460);
-            UiKit.Display(logo, "Draw Your\nSpell", 70, UiTheme.Text, TextAnchor.MiddleLeft);
+            UiKit.Display(logo, "Spell\nBound", 70, UiTheme.Text, TextAnchor.MiddleLeft);
             var line = UiKit.Panel(logo, UiTheme.PlayHi);
             UiKit.Size(line, 82, 2);
             UiKit.Label(logo, "손으로 룬을 그려\n마법을 쏘는 마법사 대전", UiTheme.FontBody, UiTheme.Text2);

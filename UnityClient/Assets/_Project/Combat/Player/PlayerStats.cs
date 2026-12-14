@@ -35,6 +35,12 @@ namespace SpellboundVR.Combat
         public float Hp;
         public float MaxHp;
         public int WorldColumn = 1;
+        /// <summary>자유 이동전: 쓰러진 뒤 부활하는 경기 시각 (-1 = 살아 있음)</summary>
+        public float RespawnAt = -1f;
+        /// <summary>자유 이동전: H01 빙결(이동 불가) 끝나는 시각 · 기본 공격 쿨 · 강제 이동 횟수 (PlayerSnap.PosSerial)</summary>
+        public float FrozenUntil = -1f;
+        public float BasicAttackTimer;
+        public byte PosSerial;
         public float Accuracy = 1f;
         public float FocusBonus = 1f;
         public float LastActivityTime;
@@ -73,6 +79,9 @@ namespace SpellboundVR.Combat
             Hp = maxHp;
             Mana = StartingMana;
             WorldColumn = 1;
+            RespawnAt = -1f;
+            FrozenUntil = -1f;
+            BasicAttackTimer = 0f;
             Accuracy = baseAccuracy;
             FocusBonus = 1f;
             LastActivityTime = 0f;

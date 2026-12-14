@@ -106,6 +106,12 @@ namespace SpellboundVR.Spells.Executor
         /// <summary>S01 — 상대 시야 암전</summary>
         void BlindPlayer(Team team, float duration);
 
+        /// <summary>자유 이동전: H01 — 상대 플레이어 빙결 (그동안 움직일 수 없다)</summary>
+        void FreezePlayer(Team team, float duration);
+
+        /// <summary>자유 이동전: S05 — 상대 플레이어를 밀어낸다 (전장 · 이동 한계 안으로 자른다)</summary>
+        void PushPlayer(Team team, Vector2 delta);
+
         /// <summary>S10 — 다음 시전에 쓸 집중 배율 대기</summary>
         void SetPendingFocus(Team team, float multiplier);
 

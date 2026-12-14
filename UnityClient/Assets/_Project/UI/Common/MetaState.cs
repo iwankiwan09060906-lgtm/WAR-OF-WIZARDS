@@ -23,22 +23,27 @@ namespace SpellboundVR.UI
         public bool OpponentBot = true;
         public long MatchId;
         public string RoomCode;
+        /// <summary>이 경기 전용 게임 서버의 Fusion 세션 (백엔드가 알려 줌). 비면 GameBootstrap.sessionName 고정 세션</summary>
+        public string Session;
         /// <summary>경기 인원 — 2 = 1:1, 3 · 4 = 4인 개인전 (3명이면 남는 자리는 AI), 5 = 2대2 팀전, 6 = 다인전 (모인 인원대로 3 ~ 6각형)</summary>
         public int Players = 2;
         /// <summary>개인전 상대 이름 (대기 화면) — 없으면 자리 번호로 표시</summary>
         public string[] OpponentNames;
 
         /// <summary>개인전 (4인 · 다인전)</summary>
-        public bool IsFfa => Players > 2 && !IsTeam2;
+        public bool IsFfa => Players > 2 && !IsTeam2 && !IsFree;
         public bool IsTeam2 => Players == Team2Players;
-        public bool IsPolygon => Players >= PolygonPlayers;
+        public bool IsPolygon => Players == PolygonPlayers;
+        public bool IsFree => Players == FreePlayers;
 
         /// <summary>다인전을 뜻하는 인원 값 (백엔드 format "poly" 의 maxPlayers)</summary>
         public const int PolygonPlayers = 6;
         /// <summary>2대2 팀전을 뜻하는 인원 값 (백엔드 format "2v2" 의 maxPlayers, 자리는 4개)</summary>
         public const int Team2Players = 5;
+        /// <summary>자유 이동전을 뜻하는 인원 값 (백엔드 format "free" 의 maxPlayers, 자리는 2개)</summary>
+        public const int FreePlayers = 7;
 
-        public Arena.ArenaMode ArenaMode => IsPolygon ? Arena.ArenaMode.Polygon : IsTeam2 ? Arena.ArenaMode.Team2 : IsFfa ? Arena.ArenaMode.Ffa4 : Arena.ArenaMode.Duel;
+        public Arena.ArenaMode ArenaMode => IsPolygon ? Arena.ArenaMode.Polygon : IsTeam2 ? Arena.ArenaMode.Team2 : IsFree ? Arena.ArenaMode.Free : IsFfa ? Arena.ArenaMode.Ffa4 : Arena.ArenaMode.Duel;
     }
 
     /// <summary>지난 대전 결과 (C13)</summary>
@@ -131,7 +136,7 @@ namespace SpellboundVR.UI
             get
             {
                 int v = PlayerPrefs.GetInt(PlayersKey, 4);
-                return v <= 2 ? 2 : v >= MatchContext.PolygonPlayers ? MatchContext.PolygonPlayers : v == MatchContext.Team2Players ? v : 4;
+                return v <= 2 ? 2 : v == MatchContext.FreePlayers || v == MatchContext.Team2Players ? v : v >= MatchContext.PolygonPlayers ? MatchContext.PolygonPlayers : 4;
             }
             set
             {
