@@ -1,5 +1,7 @@
 # 게임 전체 진행 방식 — War of Wizards
 
+> **2026-12-15 기준 달라진 점:** 쿨타임 · 고위력 게임당 3회 대신 **마나(최대 10) + 덱 8장 중 손패 4장 순환** (2026-11-30~), 조준 유지 3초, 로비는 "시작하기 → 모드(다인전 · 4인 · 2대2 · 1:1 · 자유 이동전) → 랭킹전 / 봇전 / 친선전", 랭킹전 · 친선전은 빌드 종류와 상관없이 PC 게임 서버(경기마다 자동 실행)에서 한다. 최신 요약은 [`Docs/Presentation/`](../Presentation/README.md).
+
 접속부터 결과까지 한 판이 어떻게 흘러가는지 정리한 문서. 화면 번호(C01~C13)는 `UnityClient/Assets/_Project/UI/` 폴더와 같다.
 **6장 전투는 1:1 기준이다.** 기본 모드인 4인 개인전에서 달라지는 규칙은 [`Ffa4.md`](../Battle/Ffa4.md), 전장은 [`ArenaCoordinateSpec.md`](../Input/ArenaCoordinateSpec.md).
 수치는 실제 설정 파일 값이다 — 경기 규칙 `UnityClient/Assets/_Project/Core/Data/MatchRuleConfig.asset`, 스킬 `SpellDefinition` SO, 레이팅 · 매칭은 서버 관리자 설정(`Backend/wow_server.py` 기본값).

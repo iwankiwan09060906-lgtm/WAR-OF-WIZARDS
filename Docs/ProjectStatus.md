@@ -1,6 +1,6 @@
-# 구현 현황 — War of Wizards
+# 구현 현황 — SpellBound
 
-2026-12-05 기준으로 **지금 저장소에 실제로 들어 있는 것**을 정리한 문서다. 무엇이 됐고, 어디까지 확인했고, 무엇이 남았는지를 여기서 본다. 자세한 내용은 각 문서로 이어진다.
+2026-12-15 기준으로 **지금 저장소에 실제로 들어 있는 것**을 정리한 문서다. 무엇이 됐고, 어디까지 확인했고, 무엇이 남았는지를 여기서 본다. 자세한 내용은 각 문서로 이어진다.
 
 규칙의 출발점은 [`마스터 프롬프트`](GameDesign/Spellbound_VR_Master_Prompt_v6.0.md)(1:1 기준)이고, 그 뒤에 바뀐 것은 이 문서와 [`Ffa4.md`](Battle/Ffa4.md)가 기준이다.
 
@@ -10,11 +10,11 @@
 
 | 영역 | 지금 상태 | 자세히 |
 | --- | --- | --- |
-| 경기 | 4인 개인전(기본) · 1:1 · 다인전 · 2대2 팀전. 2~4명 매칭, 빈자리는 AI. 탈락 후 관전 | [`Ffa4.md`](Battle/Ffa4.md) · [`GameFlow.md`](GameDesign/GameFlow.md) |
+| 경기 | 다인전(3~6명) · 4인 개인전 · 2대2 팀전 · 1:1 · 자유 이동전. 마나 + 손패 4장 순환. 빈자리는 AI. 탈락 후 관전 | [`Presentation/02_GameModes.md`](Presentation/02_GameModes.md) · [`Ffa4.md`](Battle/Ffa4.md) · [`Polygon.md`](Battle/Polygon.md) |
 | 맵 | 1:1 직사각형 전장(아트 적용) · 4인 마름모 전장(실행 중 생성) | [`ArenaCoordinateSpec.md`](Input/ArenaCoordinateSpec.md) |
 | 입력 | Quest 핸드트래킹 · PC 웹캠 손 모양(기본) · 마우스 · 키보드 | [`MediaPipeHandInput.md`](Input/MediaPipeHandInput.md) · [`ManualControlKeys.md`](Bot/ManualControlKeys.md) |
 | AI | 봇 두뇌 + VLM 작전(하이브리드) · 판 결과 학습 · 사람용 코치 | [`AiStrategyBot.md`](Bot/AiStrategyBot.md) · [`AiLearning.md`](Backend/AiLearning.md) |
-| 서버 | `StartServer.bat` 하나로 백엔드 · 4인 · 1:1 게임 서버 | 3장 |
+| 서버 | `StartServer.bat` 하나로 백엔드 + 경기가 매칭될 때마다 그 경기 전용 게임 서버 | 3장 · [`Presentation/09_Server_Network.md`](Presentation/09_Server_Network.md) |
 | 로그인 | 이메일 · 게스트 · 공식 팀 계정 · Google(코드 입력 없음) | [`GameFlow.md`](GameDesign/GameFlow.md) 2장 |
 | 아트 | 미니언 · 소환수 · 구조물 · VFX 19종 + 플레이어 아바타(Polytope) | [`AssetIntegrationGuide.md`](Art/AssetIntegrationGuide.md) |
 
@@ -63,10 +63,10 @@
 
 | 하고 싶은 것 | 방법 |
 | --- | --- |
-| 전부 켜기 | 저장소 맨 위 `StartServer.bat` 더블클릭 — 백엔드 + 로컬 VLM(있으면) + 4인 · 1:1 게임 서버(창 없음). 게임 서버가 꺼지면 다시 켠다. 창을 닫으면 모두 꺼진다 |
+| 전부 켜기 | 저장소 맨 위 `StartServer.bat` 더블클릭 — 백엔드 + 로컬 VLM(있으면). 경기가 매칭될 때마다 그 경기 전용 게임 서버(창 없음, 로그 `Builds/Server/logs/m<경기>.log`)를 켜고 끝나면 끈다. 창을 닫으면 모두 꺼진다 |
 | PC 에서 게임만 켜기 | 그냥 Play — 서버가 꺼져 있으면 로그인 화면이 `StartServer.bat` 을 실행한다 |
 | PC 켤 때 자동으로 | `ServerAutostart.bat` 한 번 실행 (다시 실행하면 해제) |
-| 서버 창을 보며 시험 | `Builds/Server/RunServer.bat`(4인) · `RunServer1v1.bat`(1:1) |
+| 서버 창을 보며 시험 | `Builds/Server/RunServer.bat`(4인) · `RunServer1v1.bat` · `RunServerPolygon.bat` · `RunServerTeam2.bat` · `RunServerFree.bat` — 백엔드 매칭과 세션 이름이 달라 혼자 시험할 때만 |
 
 서버 빌드 메뉴를 쓰면 돌던 게임 서버가 꺼졌다가 빌드가 끝나면 다시 켜진다. 서버 포트: HTTP 8080, 손 추적 UDP 5065 · 5066 · 5068, 로컬 VLM 8790.
 
@@ -95,11 +95,11 @@
 | --- | --- |
 | 웹캠으로 실제 손 플레이, 오른쪽 아래 패널 배치 | 실제 사람 손 · Unity Play 기록이 없다. `04_Battle` Play 후 봇 연습전 |
 | 아바타 외형, 지팡이 쥔 모습 | 프리팹 가져오기까지만 확인. 머티리얼을 Built-in `Standard` 로 고친 뒤 아직 Unity 로 보지 않았다. 상대가 보이는 경기에서 확인 |
-| 새 Quest APK | 2026-11-02 12:22 빌드(`Spellbound.apk`)는 아바타 머티리얼을 고치기 전에 시작해 약 2시간 40분 걸렸고 아바타가 분홍색으로 나온다. 다시 빌드해야 한다 ([`AssetIntegrationGuide.md`](Art/AssetIntegrationGuide.md) 0장) |
+| 새 Quest APK | 2026-12-14 Release 빌드(버전 코드 12, 이름 SpellBound, `user.keystore` 서명)를 케이블로 설치해 메뉴 검은 배경 · 접속까지 확인. 아바타 외형은 상대가 보이는 경기에서 다시 볼 것 |
 | 4인전 시야 · 구조물 크기 체감 | 수치는 계산으로 정했다. `ffaViewLift` · `ffaModelScale` 로 조정 |
 | 관전 화면 · 메뉴 · 컨트롤러 전환 | 규칙 검사만 통과. 4인전에서 탈락해 보기 |
 | Google 로그인 전체 과정, Quest QR 스캔 | 코드 채움까지만 확인. 실제 계정으로 한 번 |
-| 사람끼리 온라인 4인전 (Quest 여러 대) | 장비가 필요하다. [`VrTestGuide.md`](GameDesign/VrTestGuide.md) 6장 |
+| 사람 6명 동시 다인전 (Quest 1 + PC 5) | 서버 정원 6 · 6자리 경기 생성 · 경기 서버 자동 실행까지 확인. 실제 6대 동시 접속은 시연 리허설에서 ([`Presentation/10_Demo.md`](Presentation/10_Demo.md)) |
 
 ---
 
